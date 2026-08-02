@@ -17,11 +17,11 @@ export default function BottomNav() {
         <IconHome />
         <span>בית</span>
       </Link>
-      <Link href="/" className={`nav-item ${isSearch ? "active" : ""}`}>
+      <Link href="/#search" className={`nav-item ${isSearch ? "active" : ""}`}>
         <IconSearch />
         <span>חיפוש</span>
       </Link>
-      <Link href="/" className={`nav-item ${isFavorites ? "active" : ""}`}>
+      <Link href="/favorites" className={`nav-item ${isFavorites ? "active" : ""}`}>
         <IconHeart />
         <span>מועדפים</span>
       </Link>

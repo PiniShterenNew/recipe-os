@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import type { Recipe } from "@/lib/recipes";
+import { isFavorite, toggleFavorite, markCooked } from "@/lib/storage";
 import CookingMode from "@/components/CookingMode";
 import {
   IconArrowLeft,
@@ -27,6 +28,21 @@ export default function RecipeDetailClient({ recipe }: { recipe: Recipe }) {
   const [tab, setTab] = useState<"ingredients" | "steps">("ingredients");
   const [editId, setEditId] = useState<number | null>(null);
   const [draft, setDraft] = useState({ name: "", amount: "", unit: "" });
+  const [fav, setFav] = useState(false);
+
+  useEffect(() => {
+    setFav(isFavorite(recipe.id));
+  }, [recipe.id]);
+
+  const handleFavorite = useCallback(() => {
+    toggleFavorite(recipe.id);
+    setFav((v) => !v);
+  }, [recipe.id]);
+
+  const startCooking = useCallback(() => {
+    markCooked(recipe.id);
+    setCooking(true);
+  }, [recipe.id]);
 
   if (cooking) {
     return <CookingMode recipe={recipe} onExit={() => setCooking(false)} />;
@@ -76,7 +92,11 @@ export default function RecipeDetailClient({ recipe }: { recipe: Recipe }) {
             <button className="hero-back" onClick={handleShare} aria-label="שיתוף">
               <IconShare size={20} />
             </button>
-            <button className="hero-back" aria-label="הוספה למועדפים">
+            <button
+              className={`hero-back ${fav ? "heart-btn-active" : ""}`}
+              onClick={handleFavorite}
+              aria-label={fav ? "הסרה מהמועדפים" : "הוספה למועדפים"}
+            >
               <IconHeart size={20} />
             </button>
           </div>
@@ -193,7 +213,7 @@ export default function RecipeDetailClient({ recipe }: { recipe: Recipe }) {
       </div>
 
       <div className="start-cooking-bar">
-        <button className="start-cooking-btn" onClick={() => setCooking(true)}>
+        <button className="start-cooking-btn" onClick={startCooking}>
           <span>התחילו לבשל</span>
           <IconArrowLeft size={22} />
         </button>
