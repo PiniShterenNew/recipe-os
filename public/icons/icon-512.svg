@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="113" fill="#0a0d0c"/>
+  <circle cx="256" cy="215.04" r="128" fill="none" stroke="#a8d64d" stroke-width="17.92"/>
+  <path d="M179.2 215.04 Q179.2 163.84 215.04 163.84 L296.96 163.84 Q332.8 163.84 332.8 215.04 L332.8 266.24 Q332.8 286.72 312.32 286.72 L256 286.72 L256 317.44 Q256 332.8 235.52 332.8 Q215.04 332.8 215.04 317.44 L215.04 286.72 L199.68 286.72 Q179.2 286.72 179.2 266.24 Z" fill="#a8d64d" opacity="0.85"/>
+  <text x="256" y="419.84" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="56.32" font-weight="700" fill="#a8d64d" letter-spacing="5.12">RECIPE OS</text>
+</svg>
