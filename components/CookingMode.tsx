@@ -225,12 +225,12 @@ export default function CookingMode({
 
       <nav className="cooking-actions" aria-label="ניווט שלבים">
         <button
-          className="cook-action cook-action-next"
-          onClick={goNext}
-          disabled={!next}
+          className="cook-action cook-action-back"
+          onClick={goBack}
+          disabled={!previous}
         >
-          <IconArrowLeft size={30} />
-          <span className="cook-action-label">הבא</span>
+          <IconArrowRight size={26} />
+          <span className="cook-action-label">חזור</span>
         </button>
         <button
           className={`cook-action cook-action-voice ${listening ? "listening" : ""}`}
@@ -245,12 +245,12 @@ export default function CookingMode({
           </span>
         </button>
         <button
-          className="cook-action cook-action-back"
-          onClick={goBack}
-          disabled={!previous}
+          className="cook-action cook-action-next"
+          onClick={goNext}
+          disabled={!next}
         >
-          <IconArrowRight size={26} />
-          <span className="cook-action-label">חזור</span>
+          <IconArrowLeft size={30} />
+          <span className="cook-action-label">הבא</span>
         </button>
       </nav>
     </div>

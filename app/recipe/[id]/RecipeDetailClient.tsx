@@ -3,15 +3,15 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import type { Recipe } from "@/lib/recipes";
-import { isFavorite, toggleFavorite, markCooked } from "@/lib/storage";
+import { isFavorite, toggleFavorite, markCooked, deleteRecipe, getSavedRecipes } from "@/lib/storage";
 import CookingMode from "@/components/CookingMode";
 import {
   IconArrowLeft,
   IconArrowRight,
-  IconChevronDown,
-  IconChevronUp,
   IconClock,
+  IconEdit,
   IconFlame,
   IconHeart,
   IconInfo,
@@ -19,20 +19,27 @@ import {
   IconPlus,
   IconShare,
   IconTimer,
+  IconTrash,
   IconX,
 } from "@/components/Icons";
 
-export default function RecipeDetailClient({ recipe }: { recipe: Recipe }) {
+export default function RecipeDetailClient({ recipe, isCustom }: { recipe: Recipe; isCustom?: boolean }) {
+  const router = useRouter();
   const [cooking, setCooking] = useState(false);
   const [servings, setServings] = useState(recipe.servings);
   const [tab, setTab] = useState<"ingredients" | "steps">("ingredients");
   const [editId, setEditId] = useState<number | null>(null);
   const [draft, setDraft] = useState({ name: "", amount: "", unit: "" });
   const [fav, setFav] = useState(false);
+  const [custom, setCustom] = useState(isCustom ?? false);
 
   useEffect(() => {
     setFav(isFavorite(recipe.id));
-  }, [recipe.id]);
+    if (!isCustom) {
+      const saved = getSavedRecipes();
+      setCustom(saved.some((r) => r.id === recipe.id));
+    }
+  }, [recipe.id, isCustom]);
 
   const handleFavorite = useCallback(() => {
     toggleFavorite(recipe.id);
@@ -43,6 +50,13 @@ export default function RecipeDetailClient({ recipe }: { recipe: Recipe }) {
     markCooked(recipe.id);
     setCooking(true);
   }, [recipe.id]);
+
+  const handleDelete = useCallback(() => {
+    if (confirm("למחוק את המתכון?")) {
+      deleteRecipe(recipe.id);
+      router.push("/");
+    }
+  }, [recipe.id, router]);
 
   if (cooking) {
     return <CookingMode recipe={recipe} onExit={() => setCooking(false)} />;
@@ -89,6 +103,16 @@ export default function RecipeDetailClient({ recipe }: { recipe: Recipe }) {
             <IconArrowRight size={22} />
           </Link>
           <div className="hero-actions">
+            {custom && (
+              <>
+                <Link href={`/recipe/${recipe.id}/edit`} className="hero-back" aria-label="עריכת מתכון">
+                  <IconEdit size={20} />
+                </Link>
+                <button className="hero-back hero-back-danger" onClick={handleDelete} aria-label="מחיקת מתכון">
+                  <IconTrash size={20} />
+                </button>
+              </>
+            )}
             <button className="hero-back" onClick={handleShare} aria-label="שיתוף">
               <IconShare size={20} />
             </button>

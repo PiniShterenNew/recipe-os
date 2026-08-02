@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { getFavorites, toggleFavorite } from "@/lib/storage";
-import { recipes } from "@/lib/recipes";
+import { useState, useEffect } from "react";
+import { getFavorites, findRecipe } from "@/lib/storage";
 import type { Recipe } from "@/lib/recipes";
 import RecipeCard from "@/components/RecipeCard";
 import BottomNav from "@/components/BottomNav";
@@ -18,7 +17,7 @@ export default function FavoritesPage() {
   }, []);
 
   const favRecipes: Recipe[] = favIds
-    .map((id) => recipes.find((r) => r.id === id))
+    .map((id) => findRecipe(id))
     .filter((r): r is Recipe => !!r);
 
   if (!ready) return null;
