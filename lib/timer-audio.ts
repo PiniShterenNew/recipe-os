@@ -1,3 +1,5 @@
+import { vibrate, stopVibration } from './vibration';
+
 type AudioWindow = Window & {
   webkitAudioContext?: typeof AudioContext;
 };
@@ -88,14 +90,10 @@ export async function playTimerAlertSound() {
 export function startRepeatingAlarm() {
   stopRepeatingAlarm();
   playTimerAlertSound();
-  if ('vibrate' in navigator) {
-    navigator.vibrate([300, 150, 300, 150, 300, 200, 500]);
-  }
+  vibrate([300, 150, 300, 150, 300, 200, 500]);
   repeatingAlarmInterval = setInterval(() => {
     playTimerAlertSound();
-    if ('vibrate' in navigator) {
-      navigator.vibrate([300, 150, 300, 150, 300, 200, 500]);
-    }
+    vibrate([300, 150, 300, 150, 300, 200, 500]);
   }, 2500);
 }
 
@@ -104,5 +102,5 @@ export function stopRepeatingAlarm() {
     clearInterval(repeatingAlarmInterval);
     repeatingAlarmInterval = null;
   }
-  if ('vibrate' in navigator) navigator.vibrate(0);
+  stopVibration();
 }

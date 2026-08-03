@@ -18,6 +18,8 @@ import {
   setKeepScreenAwake,
   type StoredCookingTimer,
 } from '@/lib/storage';
+import { vibrate, stopVibration } from '@/lib/vibration';
+import { cancelTimerAlarm } from '@/lib/notifications';
 import {
   IconArrowLeft,
   IconArrowRight,
@@ -224,13 +226,14 @@ export default function CookingMode({
       return;
     }
     completingTimerRef.current = true;
+    cancelTimerAlarm();
     setTimer(null);
     setTimerMessage('הטיימר הסתיים');
     const alertPreference = getTimerAlertPreference();
     if (alertPreference !== 'vibration') {
       startRepeatingAlarm();
-    } else if ('vibrate' in navigator) {
-      navigator.vibrate([400, 200, 400, 200, 400, 250, 600]);
+    } else {
+      vibrate([400, 200, 400, 200, 400, 250, 600]);
     }
   }, [now, timer]);
 
@@ -247,7 +250,7 @@ export default function CookingMode({
 
   const dismissTimerAlert = useCallback(() => {
     stopRepeatingAlarm();
-    if ('vibrate' in navigator) navigator.vibrate(0);
+    stopVibration();
     sfx.playDismiss();
     setTimerMessage('');
   }, []);
@@ -321,6 +324,7 @@ export default function CookingMode({
 
   const cancelTimer = useCallback(() => {
     stopRepeatingAlarm();
+    cancelTimerAlarm();
     sfx.playTimerCancel();
     setTimer(null);
     setTimerMessage('הטיימר בוטל');

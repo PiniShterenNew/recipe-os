@@ -1,3 +1,5 @@
+import { vibrate } from './vibration';
+
 type AudioWindow = Window & {
   webkitAudioContext?: typeof AudioContext;
 };
@@ -42,7 +44,7 @@ function melody(notes: Note[], context: AudioContext) {
 }
 
 function haptic(pattern: number[]) {
-  if ('vibrate' in navigator) navigator.vibrate(pattern);
+  vibrate(pattern);
 }
 
 export function prime() {

@@ -2176,7 +2176,7 @@ html[data-theme='light'] .prep-footer {
   direction: ltr;
   border-top: 1px solid var(--line);
   background: var(--bg-elevated);
-  padding-bottom: var(--safe-bottom);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .cook-action {
@@ -3709,6 +3709,14 @@ html[data-theme='light'] .settings-reset:not(:disabled) {
   padding-inline: 12px;
   border: 1px solid var(--line-strong);
   background: var(--accent-dim);
+}
+
+.theme-option.unsupported {
+  opacity: 0.55;
+}
+
+.theme-option.unsupported small {
+  color: var(--danger);
 }
 
 .recipe-desktop-nav {
