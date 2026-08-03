@@ -4,6 +4,7 @@ type AudioWindow = Window & {
 
 let timerAudioContext: AudioContext | null = null;
 let primed = false;
+let repeatingAlarmInterval: ReturnType<typeof setInterval> | null = null;
 
 export async function primeTimerAudio() {
   if (typeof window === 'undefined') return null;
@@ -65,5 +66,21 @@ export async function playTimerAlertSound() {
     return true;
   } catch {
     return false;
+  }
+}
+
+export function startRepeatingAlarm() {
+  stopRepeatingAlarm();
+  playTimerAlertSound();
+  repeatingAlarmInterval = setInterval(() => {
+    playTimerAlertSound();
+    if ('vibrate' in navigator) navigator.vibrate([250, 120, 250]);
+  }, 3000);
+}
+
+export function stopRepeatingAlarm() {
+  if (repeatingAlarmInterval !== null) {
+    clearInterval(repeatingAlarmInterval);
+    repeatingAlarmInterval = null;
   }
 }

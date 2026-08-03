@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { recipeRepository } from '@/lib/recipe-repository';
 import {
-  playTimerAlertSound,
   primeTimerAudio,
+  startRepeatingAlarm,
+  stopRepeatingAlarm,
 } from '@/lib/timer-audio';
 import {
   getCookingSession,
@@ -16,7 +17,7 @@ import {
   subscribeKeepScreenAwake,
   type CookingSession,
 } from '@/lib/storage';
-import { IconArrowLeft, IconCheck, IconTimer } from './Icons';
+import { IconArrowLeft, IconCheck, IconTimer, IconX } from './Icons';
 
 function formatTime(seconds: number) {
   const minutes = Math.floor(seconds / 60).toString().padStart(2, '0');
@@ -83,12 +84,10 @@ export default function ActiveCookingTimer() {
 
     completingRef.current = true;
     const preference = getTimerAlertPreference();
-    if (preference !== 'vibration') playTimerAlertSound();
-    if (
-      preference !== 'sound' &&
-      'vibrate' in navigator
-    ) {
-      navigator.vibrate([250, 120, 250]);
+    if (preference !== 'vibration') {
+      startRepeatingAlarm();
+    } else if ('vibrate' in navigator) {
+      navigator.vibrate([250, 120, 250, 200, 250, 120, 250]);
     }
     saveCookingSession({
       recipeId: session.recipeId,
@@ -99,10 +98,6 @@ export default function ActiveCookingTimer() {
       timer: null,
     });
     setCompletedRecipeId(session.recipeId);
-    window.setTimeout(() => {
-      setCompletedRecipeId(null);
-      completingRef.current = false;
-    }, 8_000);
   }, [now, session]);
 
   useEffect(() => {
@@ -139,6 +134,17 @@ export default function ActiveCookingTimer() {
     };
   }, [keepScreenAwake, session?.timer?.status]);
 
+  const dismissCompleted = useCallback(() => {
+    stopRepeatingAlarm();
+    if ('vibrate' in navigator) navigator.vibrate(0);
+    setCompletedRecipeId(null);
+    completingRef.current = false;
+  }, []);
+
+  useEffect(() => {
+    return () => { stopRepeatingAlarm(); };
+  }, []);
+
   const timer = session?.timer;
   const recipeId = timer?.recipeId ?? completedRecipeId;
   if (!recipeId) return null;
@@ -146,20 +152,29 @@ export default function ActiveCookingTimer() {
   const recipe = recipeRepository.getById(recipeId);
   if (completedRecipeId) {
     return (
-      <Link
-        href={`/recipe/${recipeId}#continue`}
+      <div
         className='active-timer-banner is-complete'
-        role='status'
+        role='alert'
       >
         <span className='active-timer-icon' aria-hidden='true'>
           <IconCheck size={20} />
         </span>
-        <span className='active-timer-copy'>
+        <Link
+          href={`/recipe/${recipeId}#continue`}
+          className='active-timer-copy'
+          onClick={dismissCompleted}
+        >
           <strong>הטיימר הסתיים</strong>
           <small>{recipe?.title ?? 'חזרה לבישול'}</small>
-        </span>
-        <IconArrowLeft size={18} />
-      </Link>
+        </Link>
+        <button
+          className='active-timer-dismiss'
+          onClick={dismissCompleted}
+          aria-label='סגירת התראת טיימר'
+        >
+          <IconX size={18} />
+        </button>
+      </div>
     );
   }
 

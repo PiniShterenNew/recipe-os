@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Recipe } from '@/lib/recipes';
 import { scaleAmountText } from '@/lib/recipe-amount';
 import {
-  playTimerAlertSound,
   primeTimerAudio,
+  startRepeatingAlarm,
+  stopRepeatingAlarm,
 } from '@/lib/timer-audio';
 import RecipeImage from './RecipeImage';
 import {
@@ -226,16 +227,16 @@ export default function CookingMode({
     setTimerMessage('הטיימר הסתיים');
     const alertPreference = getTimerAlertPreference();
     if (alertPreference !== 'vibration') {
-      playTimerAlertSound();
-    }
-    if (alertPreference !== 'sound' && 'vibrate' in navigator) {
-      navigator.vibrate([250, 120, 250]);
+      startRepeatingAlarm();
+    } else if ('vibrate' in navigator) {
+      navigator.vibrate([250, 120, 250, 200, 250, 120, 250]);
     }
   }, [now, timer]);
 
   useEffect(() => {
     return () => {
       recognitionRef.current?.abort();
+      stopRepeatingAlarm();
     };
   }, []);
 
@@ -243,9 +244,16 @@ export default function CookingMode({
     if (confirmFinish) finishConfirmRef.current?.focus();
   }, [confirmFinish]);
 
+  const dismissTimerAlert = useCallback(() => {
+    stopRepeatingAlarm();
+    if ('vibrate' in navigator) navigator.vibrate(0);
+    setTimerMessage('');
+  }, []);
+
   const startOrToggleTimer = useCallback(() => {
     const timestamp = Date.now();
     completingTimerRef.current = false;
+    stopRepeatingAlarm();
     setTimerMessage('');
     primeTimerAudio();
 
@@ -306,6 +314,7 @@ export default function CookingMode({
   }, [timer]);
 
   const cancelTimer = useCallback(() => {
+    stopRepeatingAlarm();
     setTimer(null);
     setTimerMessage('הטיימר בוטל');
     setConfirmAdvance(false);
@@ -350,6 +359,7 @@ export default function CookingMode({
   }, []);
 
   const finishCooking = useCallback(() => {
+    stopRepeatingAlarm();
     setTimer(null);
     setConfirmFinish(false);
     recognitionRef.current?.abort();
@@ -633,13 +643,21 @@ export default function CookingMode({
             </div>
           )}
           {timerMessage && (
-            <p
+            <div
               className={`timer-message ${timerMessage === 'הטיימר הסתיים' ? 'complete' : ''}`}
               role='status'
               aria-live='assertive'
             >
-              {timerMessage}
-            </p>
+              <p>{timerMessage}</p>
+              {timerMessage === 'הטיימר הסתיים' && (
+                <button
+                  className='timer-dismiss-btn'
+                  onClick={dismissTimerAlert}
+                >
+                  הבנתי
+                </button>
+              )}
+            </div>
           )}
           {confirmAdvance && (
             <div className='timer-step-confirm' role='alert'>

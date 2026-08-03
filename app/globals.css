@@ -683,8 +683,8 @@ html[data-theme='light'] .prep-footer {
 .hero-back {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border: 0;
   border-radius: 50%;
   background: rgba(10, 13, 12, 0.5);
@@ -1996,13 +1996,13 @@ html[data-theme='light'] .prep-footer {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 34px;
-  padding: 0 12px;
+  min-height: 44px;
+  padding: 0 16px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
   transition:
     border-color 180ms,
     color 180ms,
@@ -2010,6 +2010,9 @@ html[data-theme='light'] .prep-footer {
 }
 
 .timer-message {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding: 0 20px 12px;
   color: var(--text-secondary);
   font-size: 14px;
@@ -2020,6 +2023,29 @@ html[data-theme='light'] .prep-footer {
 .timer-message.complete {
   color: var(--accent);
   font-size: 16px;
+  padding: 10px 20px 14px;
+  animation: timerAlertPulse 1600ms ease-in-out infinite;
+}
+
+.timer-dismiss-btn {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 15px;
+  font-weight: 700;
+  transition: transform 120ms;
+}
+
+.timer-dismiss-btn:active {
+  transform: scale(0.96);
+}
+
+@keyframes timerAlertPulse {
+  50% { opacity: 0.7; }
 }
 
 .timer-step-confirm {
@@ -2037,13 +2063,13 @@ html[data-theme='light'] .prep-footer {
 }
 
 .timer-step-confirm button {
-  min-height: 34px;
-  padding: 0 10px;
+  min-height: 44px;
+  padding: 0 14px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
   transition:
     border-color 180ms,
     color 180ms,
@@ -4158,6 +4184,14 @@ html[data-theme='light'] .bottom-nav {
   grid-template-columns: auto minmax(0, 1fr) auto;
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent-dim) 70%, var(--bg-elevated));
+  animation: timerBannerPulse 1400ms ease-in-out infinite;
+}
+
+@keyframes timerBannerPulse {
+  50% {
+    box-shadow: 0 10px 40px rgba(168, 214, 77, 0.25);
+    border-color: var(--accent-hover);
+  }
 }
 
 .active-timer-icon {
@@ -4204,6 +4238,41 @@ html[data-theme='light'] .bottom-nav {
   .active-timer-banner {
     left: calc(50% - 110px);
   }
+}
+
+.active-timer-dismiss {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  transition: border-color 180ms, color 180ms, transform 120ms;
+}
+
+.active-timer-dismiss:active {
+  transform: scale(0.92);
+}
+
+.active-timer-banner.is-complete .active-timer-copy {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+body:has(.active-timer-banner) .recipe-hero-nav {
+  top: calc(env(safe-area-inset-top, 0px) + 80px);
+}
+
+body:has(.active-timer-banner) .prep-back {
+  top: calc(env(safe-area-inset-top, 0px) + 80px);
+}
+
+body:has(.active-timer-banner) .app-header {
+  margin-top: calc(env(safe-area-inset-top, 0px) + 74px);
 }
 
 /* ============ MOBILE TYPE SCALE ============ */
