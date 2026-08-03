@@ -78,8 +78,7 @@ export default function ActiveCookingTimer() {
       !session ||
       timer?.status !== 'running' ||
       timer.dueAt > now ||
-      completingRef.current ||
-      document.querySelector('.cooking-page')
+      completingRef.current
     ) {
       return;
     }
@@ -89,7 +88,7 @@ export default function ActiveCookingTimer() {
     if (preference !== 'vibration') {
       startRepeatingAlarm();
     } else if ('vibrate' in navigator) {
-      navigator.vibrate([250, 120, 250, 200, 250, 120, 250]);
+      navigator.vibrate([400, 200, 400, 200, 400, 250, 600]);
     }
     saveCookingSession({
       recipeId: session.recipeId,

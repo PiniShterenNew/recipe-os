@@ -14,26 +14,35 @@ function getContext(): AudioContext | null {
   return ctx.state === 'running' ? ctx : null;
 }
 
-function tone(
-  frequency: number,
-  duration: number,
-  volume: number,
-  type: OscillatorType,
-  offset: number,
-  context: AudioContext,
-) {
-  const osc = context.createOscillator();
-  const gain = context.createGain();
-  const t = context.currentTime + offset;
-  osc.type = type;
-  osc.frequency.setValueAtTime(frequency, t);
-  gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.exponentialRampToValueAtTime(volume, t + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-  osc.connect(gain);
-  gain.connect(context.destination);
-  osc.start(t);
-  osc.stop(t + duration + 0.01);
+interface Note {
+  freq: number;
+  start: number;
+  dur: number;
+  vol: number;
+  type?: OscillatorType;
+}
+
+function melody(notes: Note[], context: AudioContext) {
+  const t0 = context.currentTime;
+  for (const n of notes) {
+    const osc = context.createOscillator();
+    const gain = context.createGain();
+    const t = t0 + n.start;
+    osc.type = n.type ?? 'sine';
+    osc.frequency.setValueAtTime(n.freq, t);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(n.vol, t + 0.01);
+    gain.gain.setValueAtTime(n.vol, t + n.dur * 0.6);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + n.dur);
+    osc.connect(gain);
+    gain.connect(context.destination);
+    osc.start(t);
+    osc.stop(t + n.dur + 0.01);
+  }
+}
+
+function haptic(pattern: number[]) {
+  if ('vibrate' in navigator) navigator.vibrate(pattern);
 }
 
 export function prime() {
@@ -51,131 +60,178 @@ export function prime() {
 export function playStepNext() {
   const c = getContext();
   if (!c) return;
-  tone(660, 0.08, 0.13, 'sine', 0, c);
-  tone(880, 0.1, 0.16, 'sine', 0.06, c);
-  haptic([12]);
+  melody([
+    { freq: 523, start: 0,    dur: 0.1,  vol: 0.18 },
+    { freq: 659, start: 0.08, dur: 0.1,  vol: 0.22 },
+    { freq: 784, start: 0.16, dur: 0.15, vol: 0.25 },
+    { freq: 1047, start: 0.26, dur: 0.2, vol: 0.2, type: 'triangle' },
+  ], c);
+  haptic([40, 30, 60]);
 }
 
 export function playStepBack() {
   const c = getContext();
   if (!c) return;
-  tone(660, 0.08, 0.12, 'sine', 0, c);
-  tone(520, 0.1, 0.14, 'sine', 0.06, c);
-  haptic([12]);
+  melody([
+    { freq: 784, start: 0,    dur: 0.1,  vol: 0.18 },
+    { freq: 659, start: 0.08, dur: 0.1,  vol: 0.2 },
+    { freq: 523, start: 0.16, dur: 0.18, vol: 0.22 },
+  ], c);
+  haptic([40, 30, 60]);
 }
 
 export function playTimerStart() {
   const c = getContext();
   if (!c) return;
-  tone(440, 0.08, 0.12, 'triangle', 0, c);
-  tone(660, 0.08, 0.14, 'triangle', 0.08, c);
-  tone(880, 0.12, 0.18, 'triangle', 0.16, c);
-  haptic([15, 40, 15]);
+  melody([
+    { freq: 392, start: 0,    dur: 0.12, vol: 0.16 },
+    { freq: 494, start: 0.1,  dur: 0.12, vol: 0.18 },
+    { freq: 587, start: 0.2,  dur: 0.12, vol: 0.2 },
+    { freq: 784, start: 0.3,  dur: 0.25, vol: 0.25 },
+    { freq: 784, start: 0.3,  dur: 0.25, vol: 0.12, type: 'triangle' },
+  ], c);
+  haptic([60, 40, 60, 40, 100]);
 }
 
 export function playTimerPause() {
   const c = getContext();
   if (!c) return;
-  tone(660, 0.12, 0.1, 'sine', 0, c);
-  tone(440, 0.16, 0.08, 'sine', 0.1, c);
-  haptic([10]);
+  melody([
+    { freq: 659, start: 0,    dur: 0.18, vol: 0.16 },
+    { freq: 440, start: 0.15, dur: 0.25, vol: 0.14 },
+  ], c);
+  haptic([80, 60, 80]);
 }
 
 export function playTimerResume() {
   const c = getContext();
   if (!c) return;
-  tone(520, 0.08, 0.1, 'sine', 0, c);
-  tone(660, 0.1, 0.14, 'sine', 0.06, c);
-  haptic([10, 30, 10]);
+  melody([
+    { freq: 440, start: 0,    dur: 0.12, vol: 0.16 },
+    { freq: 659, start: 0.1,  dur: 0.18, vol: 0.2 },
+    { freq: 784, start: 0.22, dur: 0.15, vol: 0.18, type: 'triangle' },
+  ], c);
+  haptic([50, 30, 50, 30, 80]);
 }
 
 export function playTimerCancel() {
   const c = getContext();
   if (!c) return;
-  tone(520, 0.12, 0.1, 'triangle', 0, c);
-  tone(380, 0.18, 0.08, 'triangle', 0.1, c);
-  haptic([8]);
+  melody([
+    { freq: 523, start: 0,    dur: 0.15, vol: 0.14 },
+    { freq: 440, start: 0.12, dur: 0.15, vol: 0.12 },
+    { freq: 349, start: 0.24, dur: 0.22, vol: 0.1 },
+  ], c);
+  haptic([60, 80, 120]);
 }
 
 export function playAddMinute() {
   const c = getContext();
   if (!c) return;
-  tone(780, 0.06, 0.1, 'sine', 0, c);
-  tone(880, 0.08, 0.12, 'sine', 0.05, c);
-  haptic([8]);
+  melody([
+    { freq: 784, start: 0,    dur: 0.08, vol: 0.16 },
+    { freq: 988, start: 0.07, dur: 0.12, vol: 0.2 },
+  ], c);
+  haptic([30, 20, 50]);
 }
 
 export function playToggle(opening: boolean) {
   const c = getContext();
   if (!c) return;
   if (opening) {
-    tone(600, 0.06, 0.06, 'sine', 0, c);
-    tone(720, 0.06, 0.08, 'sine', 0.04, c);
+    melody([
+      { freq: 440, start: 0,    dur: 0.08, vol: 0.12 },
+      { freq: 587, start: 0.06, dur: 0.08, vol: 0.14 },
+      { freq: 740, start: 0.12, dur: 0.12, vol: 0.16 },
+    ], c);
   } else {
-    tone(720, 0.06, 0.06, 'sine', 0, c);
-    tone(600, 0.06, 0.08, 'sine', 0.04, c);
+    melody([
+      { freq: 740, start: 0,    dur: 0.08, vol: 0.12 },
+      { freq: 587, start: 0.06, dur: 0.08, vol: 0.14 },
+      { freq: 440, start: 0.12, dur: 0.12, vol: 0.12 },
+    ], c);
   }
+  haptic([30]);
 }
 
 export function playVoiceStart() {
   const c = getContext();
   if (!c) return;
-  tone(440, 0.06, 0.1, 'sine', 0, c);
-  tone(660, 0.06, 0.12, 'sine', 0.05, c);
-  tone(880, 0.08, 0.14, 'sine', 0.1, c);
-  haptic([12, 30, 12]);
+  melody([
+    { freq: 587, start: 0,    dur: 0.08, vol: 0.14 },
+    { freq: 784, start: 0.06, dur: 0.08, vol: 0.18 },
+    { freq: 988, start: 0.12, dur: 0.1,  vol: 0.22 },
+    { freq: 1175, start: 0.2, dur: 0.15, vol: 0.18, type: 'triangle' },
+  ], c);
+  haptic([40, 30, 40, 30, 60]);
 }
 
 export function playVoiceStop() {
   const c = getContext();
   if (!c) return;
-  tone(880, 0.06, 0.1, 'sine', 0, c);
-  tone(660, 0.06, 0.08, 'sine', 0.05, c);
-  tone(440, 0.08, 0.06, 'sine', 0.1, c);
-  haptic([8]);
+  melody([
+    { freq: 988, start: 0,    dur: 0.08, vol: 0.14 },
+    { freq: 784, start: 0.06, dur: 0.08, vol: 0.12 },
+    { freq: 587, start: 0.12, dur: 0.14, vol: 0.1 },
+  ], c);
+  haptic([50, 40, 30]);
 }
 
 export function playVoiceRecognized() {
   const c = getContext();
   if (!c) return;
-  tone(660, 0.05, 0.1, 'triangle', 0, c);
-  tone(990, 0.1, 0.14, 'triangle', 0.04, c);
-  haptic([15]);
+  melody([
+    { freq: 659, start: 0,    dur: 0.06, vol: 0.14, type: 'triangle' },
+    { freq: 988, start: 0.05, dur: 0.06, vol: 0.18, type: 'triangle' },
+    { freq: 1319, start: 0.1, dur: 0.14, vol: 0.22 },
+  ], c);
+  haptic([30, 20, 60]);
 }
 
 export function playFinish() {
   const c = getContext();
   if (!c) return;
-  tone(523, 0.12, 0.16, 'sine', 0, c);
-  tone(659, 0.12, 0.18, 'sine', 0.12, c);
-  tone(784, 0.12, 0.2, 'sine', 0.24, c);
-  tone(1047, 0.2, 0.22, 'sine', 0.36, c);
-  haptic([15, 40, 15, 40, 25]);
+  melody([
+    { freq: 523, start: 0,    dur: 0.15, vol: 0.2 },
+    { freq: 659, start: 0.12, dur: 0.15, vol: 0.22 },
+    { freq: 784, start: 0.24, dur: 0.15, vol: 0.24 },
+    { freq: 1047, start: 0.38, dur: 0.35, vol: 0.28 },
+    { freq: 523, start: 0.38, dur: 0.35, vol: 0.1, type: 'triangle' },
+    { freq: 784, start: 0.38, dur: 0.35, vol: 0.1, type: 'triangle' },
+    { freq: 1319, start: 0.6, dur: 0.3,  vol: 0.15, type: 'triangle' },
+    { freq: 1568, start: 0.7, dur: 0.25, vol: 0.1, type: 'triangle' },
+  ], c);
+  haptic([80, 50, 80, 50, 80, 80, 200]);
 }
 
 export function playCheckbox() {
   const c = getContext();
   if (!c) return;
-  tone(880, 0.04, 0.08, 'sine', 0, c);
-  tone(1100, 0.06, 0.1, 'sine', 0.03, c);
-  haptic([8]);
+  melody([
+    { freq: 1200, start: 0,    dur: 0.04, vol: 0.12 },
+    { freq: 1800, start: 0.03, dur: 0.06, vol: 0.16 },
+    { freq: 2400, start: 0.06, dur: 0.08, vol: 0.12, type: 'triangle' },
+  ], c);
+  haptic([40]);
 }
 
 export function playDismiss() {
   const c = getContext();
   if (!c) return;
-  tone(600, 0.08, 0.08, 'sine', 0, c);
-  tone(480, 0.1, 0.06, 'sine', 0.06, c);
-  haptic([6]);
+  melody([
+    { freq: 659, start: 0,    dur: 0.1,  vol: 0.12 },
+    { freq: 494, start: 0.08, dur: 0.12, vol: 0.1 },
+    { freq: 349, start: 0.16, dur: 0.16, vol: 0.08 },
+  ], c);
+  haptic([50, 30, 30]);
 }
 
 export function playTap() {
   const c = getContext();
   if (!c) return;
-  tone(700, 0.03, 0.06, 'sine', 0, c);
-  haptic([5]);
-}
-
-function haptic(pattern: number[]) {
-  if ('vibrate' in navigator) navigator.vibrate(pattern);
+  melody([
+    { freq: 800, start: 0, dur: 0.05, vol: 0.1 },
+    { freq: 1200, start: 0.02, dur: 0.04, vol: 0.08, type: 'triangle' },
+  ], c);
+  haptic([25]);
 }
