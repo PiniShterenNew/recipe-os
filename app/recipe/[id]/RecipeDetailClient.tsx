@@ -284,13 +284,6 @@ export default function RecipeDetailClient({
     showView('detail');
   }, [showView]);
 
-  const cookAgain = useCallback(() => {
-    if (!recipe) return;
-    setCheckedIngredientIds([]);
-    clearCookingSession();
-    openPreparation(true);
-  }, [openPreparation, recipe]);
-
   const handleShare = async () => {
     if (!recipe) return;
     try {
@@ -379,7 +372,6 @@ export default function RecipeDetailClient({
       <CookingComplete
         recipe={recipe}
         onBackToRecipe={returnToRecipe}
-        onCookAgain={cookAgain}
       />
     );
   }
