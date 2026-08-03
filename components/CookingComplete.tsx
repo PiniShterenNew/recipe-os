@@ -1,6 +1,8 @@
 'use client';
 
+import { useEffect } from 'react';
 import type { Recipe } from '@/lib/recipes';
+import * as sfx from '@/lib/sounds';
 import BottomNav from './BottomNav';
 import { IconArrowLeft, IconCheck, IconChef } from './Icons';
 import RecipeImage from './RecipeImage';
@@ -14,6 +16,8 @@ export default function CookingComplete({
   onBackToRecipe: () => void;
   onCookAgain: () => void;
 }) {
+  useEffect(() => { sfx.playFinish(); }, []);
+
   return (
     <div className='cooking-complete-page fade-in'>
       <RecipeImage

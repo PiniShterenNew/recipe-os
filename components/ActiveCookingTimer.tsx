@@ -8,6 +8,7 @@ import {
   startRepeatingAlarm,
   stopRepeatingAlarm,
 } from '@/lib/timer-audio';
+import { prime as primeSounds } from '@/lib/sounds';
 import {
   getCookingSession,
   getKeepScreenAwake,
@@ -48,6 +49,7 @@ export default function ActiveCookingTimer() {
   useEffect(() => {
     const prime = () => {
       primeTimerAudio();
+      primeSounds();
     };
     window.addEventListener('pointerdown', prime, true);
     window.addEventListener('keydown', prime, true);
