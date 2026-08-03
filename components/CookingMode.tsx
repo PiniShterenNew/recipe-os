@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Recipe } from '@/lib/recipes';
 import { scaleAmountText } from '@/lib/recipe-amount';
 import {
-  primeTimerAudio,
   startRepeatingAlarm,
   stopRepeatingAlarm,
 } from '@/lib/timer-audio';
@@ -103,6 +102,7 @@ export default function CookingMode({
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
   const completingTimerRef = useRef(false);
   const finishConfirmRef = useRef<HTMLButtonElement | null>(null);
+  const playedMilestonesRef = useRef<Set<string>>(new Set());
 
   const step = steps[stepIndex];
   const previous = steps[stepIndex - 1];
@@ -218,6 +218,25 @@ export default function CookingMode({
     : step?.timerSeconds ?? 0;
 
   useEffect(() => {
+    if (timer?.status !== 'running' || completingTimerRef.current) return;
+    const remaining = Math.max(0, Math.ceil((timer.dueAt - Date.now()) / 1000));
+    if (remaining <= 0) return;
+    const milestones = playedMilestonesRef.current;
+    const timerId = `${timer.startedAt}`;
+
+    if (remaining === 60 && !milestones.has(`${timerId}-60`)) {
+      milestones.add(`${timerId}-60`);
+      sfx.playSound('timerOneMinute');
+    } else if (remaining === 30 && !milestones.has(`${timerId}-30`)) {
+      milestones.add(`${timerId}-30`);
+      sfx.playSound('timerThirtySeconds');
+    } else if (remaining >= 1 && remaining <= 10 && !milestones.has(`${timerId}-tick-${remaining}`)) {
+      milestones.add(`${timerId}-tick-${remaining}`);
+      sfx.playSound('timerTick');
+    }
+  }, [now, timer]);
+
+  useEffect(() => {
     if (
       timer?.status !== 'running' ||
       timer.dueAt > now ||
@@ -260,7 +279,6 @@ export default function CookingMode({
     completingTimerRef.current = false;
     stopRepeatingAlarm();
     setTimerMessage('');
-    primeTimerAudio();
 
     if (!timer) {
       const durationSeconds = step?.timerSeconds ?? 0;
@@ -268,6 +286,7 @@ export default function CookingMode({
         setTimerMessage('אין טיימר בשלב הזה');
         return;
       }
+      playedMilestonesRef.current.clear();
       sfx.playTimerStart();
       setTimer({
         recipeId: recipe.id,

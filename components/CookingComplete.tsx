@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import type { Recipe } from '@/lib/recipes';
-import * as sfx from '@/lib/sounds';
+import { playSound } from '@/lib/sounds';
 import { showCookingFinishedNotification } from '@/lib/notifications';
 import BottomNav from './BottomNav';
 import { IconArrowLeft, IconCheck, IconHome, IconSearch } from './Icons';
@@ -17,7 +17,7 @@ export default function CookingComplete({
   onBackToRecipe: () => void;
 }) {
   useEffect(() => {
-    sfx.playFinish();
+    playSound('recipeComplete');
     showCookingFinishedNotification(recipe.title);
   }, [recipe.title]);
 

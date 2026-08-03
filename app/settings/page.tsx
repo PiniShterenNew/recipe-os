@@ -13,13 +13,18 @@ import {
   IconUser,
 } from '@/components/Icons';
 import { recipeRepository } from '@/lib/recipe-repository';
-import { playTimerAlertSound, primeTimerAudio } from '@/lib/timer-audio';
+import { playTimerAlertSound } from '@/lib/timer-audio';
 import {
   isNotificationSupported,
   getNotificationPermission,
   requestNotificationPermission,
 } from '@/lib/notifications';
 import { isVibrationSupported, vibrate } from '@/lib/vibration';
+import {
+  getSoundsEnabled,
+  setSoundsEnabled,
+  playSound,
+} from '@/lib/sounds';
 import {
   clearCookingSession,
   getCookingSession,
@@ -104,6 +109,7 @@ export default function SettingsPage() {
   });
   const [message, setMessage] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [soundsOn, setSoundsOn] = useState(true);
   const [notifSupported, setNotifSupported] = useState(false);
   const [notifPermission, setNotifPermission] = useState<NotificationPermission | null>(null);
   const [vibrationSupported, setVibrationSupported] = useState(true);
@@ -121,6 +127,7 @@ export default function SettingsPage() {
       liked: getFavorites().length,
       cooked: getRecentlyCooked().length,
     });
+    setSoundsOn(getSoundsEnabled());
     setNotifSupported(isNotificationSupported());
     setNotifPermission(getNotificationPermission());
     setVibrationSupported(isVibrationSupported());
@@ -163,11 +170,18 @@ export default function SettingsPage() {
     );
   };
 
+  const toggleSounds = () => {
+    const next = !soundsOn;
+    setSoundsOn(next);
+    setSoundsEnabled(next);
+    if (next) playSound('success');
+    setMessage(next ? 'צלילים הופעלו' : 'צלילים כבויים');
+  };
+
   const previewTimerAlert = async () => {
     let soundPlayed = true;
 
     if (timerAlert !== 'vibration') {
-      await primeTimerAudio();
       soundPlayed = await playTimerAlertSound();
     }
 
@@ -303,6 +317,30 @@ export default function SettingsPage() {
               );
             })}
           </div>
+        </section>
+
+        <section className='settings-section' aria-labelledby='sounds-title'>
+          <div className='settings-section-row'>
+            <span className='settings-row-icon' aria-hidden='true'>
+              <IconPlay size={22} />
+            </span>
+            <div className='settings-section-heading'>
+              <h2 id='sounds-title'>צלילים באפליקציה</h2>
+              <p>צלילי פעולות, ניווט וטיימר. כיבוי הצלילים לא ישפיע על התראות מערכת ורטט.</p>
+            </div>
+          </div>
+          <button
+            type='button'
+            className={`settings-toggle-btn ${soundsOn ? 'is-on' : ''}`}
+            onClick={toggleSounds}
+            role='switch'
+            aria-checked={soundsOn}
+          >
+            <span className='settings-toggle-track'>
+              <span className='settings-toggle-thumb' />
+            </span>
+            <span>{soundsOn ? 'פעיל' : 'כבוי'}</span>
+          </button>
         </section>
 
         <section className='settings-section' aria-labelledby='timer-alert-title'>

@@ -4,11 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { recipeRepository } from '@/lib/recipe-repository';
 import {
-  primeTimerAudio,
   startRepeatingAlarm,
   stopRepeatingAlarm,
 } from '@/lib/timer-audio';
-import { prime as primeSounds } from '@/lib/sounds';
+import { prime as primeSounds, preloadSounds } from '@/lib/sounds';
 import {
   getCookingSession,
   getKeepScreenAwake,
@@ -56,8 +55,8 @@ export default function ActiveCookingTimer() {
 
   useEffect(() => {
     const prime = () => {
-      primeTimerAudio();
       primeSounds();
+      preloadSounds();
     };
     window.addEventListener('pointerdown', prime, true);
     window.addEventListener('keydown', prime, true);
