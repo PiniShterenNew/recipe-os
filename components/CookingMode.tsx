@@ -8,6 +8,7 @@ import {
   startRepeatingAlarm,
   stopRepeatingAlarm,
 } from '@/lib/timer-audio';
+import * as sfx from '@/lib/sounds';
 import RecipeImage from './RecipeImage';
 import {
   getKeepScreenAwake,
@@ -247,6 +248,7 @@ export default function CookingMode({
   const dismissTimerAlert = useCallback(() => {
     stopRepeatingAlarm();
     if ('vibrate' in navigator) navigator.vibrate(0);
+    sfx.playDismiss();
     setTimerMessage('');
   }, []);
 
@@ -263,6 +265,7 @@ export default function CookingMode({
         setTimerMessage('אין טיימר בשלב הזה');
         return;
       }
+      sfx.playTimerStart();
       setTimer({
         recipeId: recipe.id,
         stepIndex,
@@ -277,6 +280,7 @@ export default function CookingMode({
     }
 
     if (timer.status === 'running') {
+      sfx.playTimerPause();
       const remainingSeconds = Math.max(
         0,
         Math.ceil((timer.dueAt - timestamp) / 1000),
@@ -290,6 +294,7 @@ export default function CookingMode({
       return;
     }
 
+    sfx.playTimerResume();
     setTimer({
       ...timer,
       dueAt: timestamp + timer.remainingSeconds * 1000,
@@ -300,6 +305,7 @@ export default function CookingMode({
 
   const addMinute = useCallback(() => {
     if (!timer) return;
+    sfx.playAddMinute();
     setTimer((current) => {
       if (!current) return null;
       return {
@@ -315,6 +321,7 @@ export default function CookingMode({
 
   const cancelTimer = useCallback(() => {
     stopRepeatingAlarm();
+    sfx.playTimerCancel();
     setTimer(null);
     setTimerMessage('הטיימר בוטל');
     setConfirmAdvance(false);
@@ -322,13 +329,16 @@ export default function CookingMode({
 
   const goNext = useCallback(() => {
     if (!steps[stepIndex + 1]) {
+      sfx.playTap();
       setConfirmFinish(true);
       return;
     }
     if (timer) {
+      sfx.playTap();
       setConfirmAdvance(true);
       return;
     }
+    sfx.playStepNext();
     setStepDirection('next');
     setStepIndex((index) => Math.min(index + 1, steps.length - 1));
     setTimerMessage('');
@@ -336,6 +346,7 @@ export default function CookingMode({
   }, [stepIndex, steps, timer]);
 
   const keepTimerAndAdvance = useCallback(() => {
+    sfx.playStepNext();
     setConfirmAdvance(false);
     setStepDirection('next');
     setStepIndex((index) => Math.min(index + 1, steps.length - 1));
@@ -343,6 +354,7 @@ export default function CookingMode({
   }, [steps.length]);
 
   const cancelTimerAndAdvance = useCallback(() => {
+    sfx.playStepNext();
     setTimer(null);
     setConfirmAdvance(false);
     setStepDirection('next');
@@ -351,6 +363,7 @@ export default function CookingMode({
   }, [steps.length]);
 
   const goBack = useCallback(() => {
+    sfx.playStepBack();
     setConfirmAdvance(false);
     setConfirmFinish(false);
     setStepDirection('back');
@@ -360,6 +373,7 @@ export default function CookingMode({
 
   const finishCooking = useCallback(() => {
     stopRepeatingAlarm();
+    sfx.playFinish();
     setTimer(null);
     setConfirmFinish(false);
     recognitionRef.current?.abort();
@@ -369,6 +383,7 @@ export default function CookingMode({
   const handleVoiceCommand = useCallback(
     (transcript: string) => {
       const command = transcript.trim().replace(/[.,!?]/g, '');
+      sfx.playVoiceRecognized();
       setVoiceMessage(`זוהה: ${command}`);
       if (command.includes('הבא')) {
         goNext();
@@ -385,6 +400,7 @@ export default function CookingMode({
 
   const startListening = useCallback(() => {
     if (listening) {
+      sfx.playVoiceStop();
       recognitionRef.current?.stop();
       return;
     }
@@ -423,6 +439,7 @@ export default function CookingMode({
     recognitionRef.current = recognition;
     setListening(true);
     setVoiceMessage('מקשיב...');
+    sfx.playVoiceStart();
     try {
       recognition.start();
     } catch {
@@ -547,7 +564,12 @@ export default function CookingMode({
       <div className='cooking-ingredients'>
         <button
           className='ingredients-toggle'
-          onClick={() => setIngredientsOpen((value) => !value)}
+          onClick={() => {
+            setIngredientsOpen((value) => {
+              sfx.playToggle(!value);
+              return !value;
+            });
+          }}
           aria-expanded={ingredientsOpen}
         >
           <span>מה על השיש עכשיו</span>
