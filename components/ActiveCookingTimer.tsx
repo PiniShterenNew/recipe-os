@@ -18,6 +18,11 @@ import {
   subscribeKeepScreenAwake,
   type CookingSession,
 } from '@/lib/storage';
+import {
+  showTimerCompleteNotification,
+  showCookingActiveNotification,
+  clearTimerNotifications,
+} from '@/lib/notifications';
 import { IconArrowLeft, IconCheck, IconTimer, IconX } from './Icons';
 
 function formatTime(seconds: number) {
@@ -90,6 +95,11 @@ export default function ActiveCookingTimer() {
     } else if ('vibrate' in navigator) {
       navigator.vibrate([400, 200, 400, 200, 400, 250, 600]);
     }
+    const completedRecipe = recipeRepository.getById(session.recipeId);
+    showTimerCompleteNotification(
+      completedRecipe?.title ?? 'מתכון',
+      session.stepIndex + 1,
+    );
     saveCookingSession({
       recipeId: session.recipeId,
       phase: session.phase,
@@ -138,9 +148,29 @@ export default function ActiveCookingTimer() {
   const dismissCompleted = useCallback(() => {
     stopRepeatingAlarm();
     if ('vibrate' in navigator) navigator.vibrate(0);
+    clearTimerNotifications();
     setCompletedRecipeId(null);
     completingRef.current = false;
   }, []);
+
+  useEffect(() => {
+    if (session?.timer?.status !== 'running') return;
+    const handleVisibility = () => {
+      if (document.visibilityState !== 'hidden') return;
+      const t = session.timer;
+      if (!t || t.status !== 'running') return;
+      const remaining = Math.max(0, Math.ceil((t.dueAt - Date.now()) / 1000));
+      if (remaining <= 0) return;
+      const recipe = recipeRepository.getById(session.recipeId);
+      showCookingActiveNotification(
+        recipe?.title ?? 'בישול פעיל',
+        session.stepIndex + 1,
+        remaining,
+      );
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [session?.timer?.status, session?.timer?.dueAt, session?.recipeId, session?.stepIndex]);
 
   useEffect(() => {
     return () => { stopRepeatingAlarm(); };

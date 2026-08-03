@@ -15,6 +15,11 @@ import {
 import { recipeRepository } from '@/lib/recipe-repository';
 import { playTimerAlertSound, primeTimerAudio } from '@/lib/timer-audio';
 import {
+  isNotificationSupported,
+  getNotificationPermission,
+  requestNotificationPermission,
+} from '@/lib/notifications';
+import {
   clearCookingSession,
   getCookingSession,
   getFavorites,
@@ -98,6 +103,8 @@ export default function SettingsPage() {
   });
   const [message, setMessage] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [notifSupported, setNotifSupported] = useState(false);
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission | null>(null);
   const resetConfirmRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -112,6 +119,8 @@ export default function SettingsPage() {
       liked: getFavorites().length,
       cooked: getRecentlyCooked().length,
     });
+    setNotifSupported(isNotificationSupported());
+    setNotifPermission(getNotificationPermission());
   }, []);
 
   useEffect(() => {
@@ -176,6 +185,16 @@ export default function SettingsPage() {
     setSession(null);
     setConfirmReset(false);
     setMessage('התקדמות הבישול אופסה');
+  };
+
+  const enableNotifications = async () => {
+    const granted = await requestNotificationPermission();
+    setNotifPermission(granted ? 'granted' : 'denied');
+    setMessage(
+      granted
+        ? 'התראות הופעלו — תקבלו עדכון כשהטיימר מסתיים'
+        : 'ההתראות נחסמו. אפשר לאפשר אותן בהגדרות הדפדפן.',
+    );
   };
 
   const displayName = savedName || 'שף ביתי';
@@ -321,6 +340,38 @@ export default function SettingsPage() {
             בדיקת ההתראה
           </button>
         </section>
+
+        {notifSupported && (
+          <section className='settings-section' aria-labelledby='notif-title'>
+            <div className='settings-section-row'>
+              <span className='settings-row-icon' aria-hidden='true'>
+                <IconTimer size={22} />
+              </span>
+              <div className='settings-section-heading'>
+                <h2 id='notif-title'>התראות</h2>
+                <p>
+                  {notifPermission === 'granted'
+                    ? 'התראות פעילות — תקבלו עדכון כשהטיימר מסתיים, גם מחוץ לאפליקציה.'
+                    : notifPermission === 'denied'
+                      ? 'ההתראות חסומות. אפשר לאפשר אותן בהגדרות הדפדפן.'
+                      : 'אפשרו התראות כדי לקבל עדכון כשהטיימר מסתיים, גם כשהאפליקציה ברקע.'}
+                </p>
+              </div>
+            </div>
+            {notifPermission !== 'granted' && notifPermission !== 'denied' && (
+              <button
+                type='button'
+                className='primary-action settings-save'
+                onClick={enableNotifications}
+              >
+                הפעלת התראות
+              </button>
+            )}
+            {notifPermission === 'granted' && (
+              <p className='notif-status-active'>התראות מופעלות</p>
+            )}
+          </section>
+        )}
 
         <section className='settings-section' aria-labelledby='cooking-title'>
           <div className='settings-section-row'>

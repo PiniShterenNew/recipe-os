@@ -1,22 +1,25 @@
 'use client';
 
 import { useEffect } from 'react';
+import Link from 'next/link';
 import type { Recipe } from '@/lib/recipes';
 import * as sfx from '@/lib/sounds';
+import { showCookingFinishedNotification } from '@/lib/notifications';
 import BottomNav from './BottomNav';
-import { IconArrowLeft, IconCheck, IconChef } from './Icons';
+import { IconArrowLeft, IconCheck, IconHome, IconSearch } from './Icons';
 import RecipeImage from './RecipeImage';
 
 export default function CookingComplete({
   recipe,
   onBackToRecipe,
-  onCookAgain,
 }: {
   recipe: Recipe;
   onBackToRecipe: () => void;
-  onCookAgain: () => void;
 }) {
-  useEffect(() => { sfx.playFinish(); }, []);
+  useEffect(() => {
+    sfx.playFinish();
+    showCookingFinishedNotification(recipe.title);
+  }, [recipe.title]);
 
   return (
     <div className='cooking-complete-page fade-in'>
@@ -33,7 +36,7 @@ export default function CookingComplete({
           <IconCheck size={34} />
         </span>
         <span className='cooking-complete-eyebrow'>הארוחה מוכנה</span>
-        <h1>סיימתם לבשל</h1>
+        <h1>בתיאבון!</h1>
         <p>
           {recipe.title} מוכן. עכשיו נשאר להגיש, לשבת ולאכול בנחת.
         </p>
@@ -46,14 +49,20 @@ export default function CookingComplete({
             חזרה למתכון
             <IconArrowLeft size={20} />
           </button>
-          <button
-            type='button'
+          <Link
+            href='/'
             className='cooking-complete-secondary'
-            onClick={onCookAgain}
           >
-            <IconChef size={20} />
-            לבשל שוב
-          </button>
+            <IconHome size={20} />
+            לדף הבית
+          </Link>
+          <Link
+            href='/search'
+            className='cooking-complete-secondary'
+          >
+            <IconSearch size={20} />
+            לחפש מתכון אחר
+          </Link>
         </div>
       </main>
       <div className='recipe-desktop-nav'>
