@@ -3662,6 +3662,14 @@ html[data-theme='light'] .settings-reset:not(:disabled) {
   animation: motionStatusIn 180ms ease;
 }
 
+.timer-alert-preview {
+  justify-self: start;
+  margin-top: 12px;
+  padding-inline: 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--accent-dim);
+}
+
 .recipe-desktop-nav {
   display: none;
 }
@@ -4046,6 +4054,19 @@ html[data-theme='light'] .cooking-exit {
 html[data-theme='light'] .recipe-meta-pill {
   background: rgba(255, 253, 248, 0.74);
   color: var(--text-secondary);
+}
+
+html[data-theme='light'] .servings-btn:active {
+  background: rgba(23, 32, 25, 0.06);
+}
+
+html[data-theme='light'] .onboarding-name-input {
+  background: var(--bg-input);
+}
+
+html[data-theme='light'] .danger-action,
+html[data-theme='light'] .error-recovery-action {
+  color: #a52d2d;
 }
 
 html[data-theme='light'] .prep-hero-shade {
