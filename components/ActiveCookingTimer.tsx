@@ -4,11 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { recipeRepository } from '@/lib/recipe-repository';
 import {
-  primeTimerAudio,
   startRepeatingAlarm,
   stopRepeatingAlarm,
 } from '@/lib/timer-audio';
-import { prime as primeSounds } from '@/lib/sounds';
+import { prime as primeSounds, preloadSounds } from '@/lib/sounds';
 import {
   getCookingSession,
   getKeepScreenAwake,
@@ -22,7 +21,10 @@ import {
   showTimerCompleteNotification,
   showCookingActiveNotification,
   clearTimerNotifications,
+  scheduleTimerAlarm,
+  cancelTimerAlarm,
 } from '@/lib/notifications';
+import { vibrate, stopVibration } from '@/lib/vibration';
 import { IconArrowLeft, IconCheck, IconTimer, IconX } from './Icons';
 
 function formatTime(seconds: number) {
@@ -53,8 +55,8 @@ export default function ActiveCookingTimer() {
 
   useEffect(() => {
     const prime = () => {
-      primeTimerAudio();
       primeSounds();
+      preloadSounds();
     };
     window.addEventListener('pointerdown', prime, true);
     window.addEventListener('keydown', prime, true);
@@ -89,11 +91,12 @@ export default function ActiveCookingTimer() {
     }
 
     completingRef.current = true;
+    cancelTimerAlarm();
     const preference = getTimerAlertPreference();
     if (preference !== 'vibration') {
       startRepeatingAlarm();
-    } else if ('vibrate' in navigator) {
-      navigator.vibrate([400, 200, 400, 200, 400, 250, 600]);
+    } else {
+      vibrate([400, 200, 400, 200, 400, 250, 600]);
     }
     const completedRecipe = recipeRepository.getById(session.recipeId);
     showTimerCompleteNotification(
@@ -147,7 +150,7 @@ export default function ActiveCookingTimer() {
 
   const dismissCompleted = useCallback(() => {
     stopRepeatingAlarm();
-    if ('vibrate' in navigator) navigator.vibrate(0);
+    stopVibration();
     clearTimerNotifications();
     setCompletedRecipeId(null);
     completingRef.current = false;
@@ -155,18 +158,20 @@ export default function ActiveCookingTimer() {
 
   useEffect(() => {
     if (session?.timer?.status !== 'running') return;
+
+    const recipe = recipeRepository.getById(session.recipeId);
+    const title = recipe?.title ?? 'בישול פעיל';
+    const step = session.stepIndex + 1;
+
+    scheduleTimerAlarm(session.timer.dueAt, title, step);
+
     const handleVisibility = () => {
       if (document.visibilityState !== 'hidden') return;
       const t = session.timer;
       if (!t || t.status !== 'running') return;
       const remaining = Math.max(0, Math.ceil((t.dueAt - Date.now()) / 1000));
       if (remaining <= 0) return;
-      const recipe = recipeRepository.getById(session.recipeId);
-      showCookingActiveNotification(
-        recipe?.title ?? 'בישול פעיל',
-        session.stepIndex + 1,
-        remaining,
-      );
+      showCookingActiveNotification(title, step, remaining);
     };
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);

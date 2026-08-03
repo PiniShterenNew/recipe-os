@@ -13,12 +13,18 @@ import {
   IconUser,
 } from '@/components/Icons';
 import { recipeRepository } from '@/lib/recipe-repository';
-import { playTimerAlertSound, primeTimerAudio } from '@/lib/timer-audio';
+import { playTimerAlertSound } from '@/lib/timer-audio';
 import {
   isNotificationSupported,
   getNotificationPermission,
   requestNotificationPermission,
 } from '@/lib/notifications';
+import { isVibrationSupported, vibrate } from '@/lib/vibration';
+import {
+  getSoundsEnabled,
+  setSoundsEnabled,
+  playSound,
+} from '@/lib/sounds';
 import {
   clearCookingSession,
   getCookingSession,
@@ -103,8 +109,10 @@ export default function SettingsPage() {
   });
   const [message, setMessage] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [soundsOn, setSoundsOn] = useState(true);
   const [notifSupported, setNotifSupported] = useState(false);
   const [notifPermission, setNotifPermission] = useState<NotificationPermission | null>(null);
+  const [vibrationSupported, setVibrationSupported] = useState(true);
   const resetConfirmRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -119,8 +127,10 @@ export default function SettingsPage() {
       liked: getFavorites().length,
       cooked: getRecentlyCooked().length,
     });
+    setSoundsOn(getSoundsEnabled());
     setNotifSupported(isNotificationSupported());
     setNotifPermission(getNotificationPermission());
+    setVibrationSupported(isVibrationSupported());
   }, []);
 
   useEffect(() => {
@@ -160,16 +170,27 @@ export default function SettingsPage() {
     );
   };
 
+  const toggleSounds = () => {
+    const next = !soundsOn;
+    setSoundsOn(next);
+    setSoundsEnabled(next);
+    if (next) playSound('success');
+    setMessage(next ? 'צלילים הופעלו' : 'צלילים כבויים');
+  };
+
   const previewTimerAlert = async () => {
     let soundPlayed = true;
 
     if (timerAlert !== 'vibration') {
-      await primeTimerAudio();
       soundPlayed = await playTimerAlertSound();
     }
 
-    if (timerAlert !== 'sound' && typeof navigator !== 'undefined') {
-      navigator.vibrate?.([180, 90, 180]);
+    if (timerAlert !== 'sound') {
+      const didVibrate = vibrate([180, 90, 180]);
+      if (!didVibrate && timerAlert === 'vibration') {
+        setMessage('המכשיר הזה אינו תומך ברטט מהדפדפן. מומלץ לבחור צליל.');
+        return;
+      }
     }
 
     setMessage(
@@ -298,6 +319,30 @@ export default function SettingsPage() {
           </div>
         </section>
 
+        <section className='settings-section' aria-labelledby='sounds-title'>
+          <div className='settings-section-row'>
+            <span className='settings-row-icon' aria-hidden='true'>
+              <IconPlay size={22} />
+            </span>
+            <div className='settings-section-heading'>
+              <h2 id='sounds-title'>צלילים באפליקציה</h2>
+              <p>צלילי פעולות, ניווט וטיימר. כיבוי הצלילים לא ישפיע על התראות מערכת ורטט.</p>
+            </div>
+          </div>
+          <button
+            type='button'
+            className={`settings-toggle-btn ${soundsOn ? 'is-on' : ''}`}
+            onClick={toggleSounds}
+            role='switch'
+            aria-checked={soundsOn}
+          >
+            <span className='settings-toggle-track'>
+              <span className='settings-toggle-thumb' />
+            </span>
+            <span>{soundsOn ? 'פעיל' : 'כבוי'}</span>
+          </button>
+        </section>
+
         <section className='settings-section' aria-labelledby='timer-alert-title'>
           <div className='settings-section-row'>
             <span className='settings-row-icon' aria-hidden='true'>
@@ -306,8 +351,8 @@ export default function SettingsPage() {
             <div className='settings-section-heading'>
               <h2 id='timer-alert-title'>התראת טיימר</h2>
               <p>
-                בחרו איך האפליקציה תודיע כשהטיימר מסתיים. התמיכה ברטט
-                תלויה במכשיר ובדפדפן.
+                בחרו איך האפליקציה תודיע כשהטיימר מסתיים.
+                {!vibrationSupported && ' המכשיר הזה אינו תומך ברטט מהדפדפן — מומלץ לבחור צליל.'}
               </p>
             </div>
           </div>
@@ -316,20 +361,30 @@ export default function SettingsPage() {
             role='radiogroup'
             aria-labelledby='timer-alert-title'
           >
-            {timerAlertOptions.map((option) => (
-              <button
-                key={option.value}
-                type='button'
-                className={`theme-option ${timerAlert === option.value ? 'is-active' : ''}`}
-                role='radio'
-                aria-checked={timerAlert === option.value}
-                onClick={() => chooseTimerAlert(option.value)}
-              >
-                <IconTimer size={22} />
-                <strong>{option.label}</strong>
-                <small>{option.description}</small>
-              </button>
-            ))}
+            {timerAlertOptions.map((option) => {
+              const vibeOnly = option.value === 'vibration';
+              const vibeUnsupported = !vibrationSupported && (vibeOnly || option.value === 'sound-vibration');
+              return (
+                <button
+                  key={option.value}
+                  type='button'
+                  className={`theme-option ${timerAlert === option.value ? 'is-active' : ''} ${vibeUnsupported ? 'unsupported' : ''}`}
+                  role='radio'
+                  aria-checked={timerAlert === option.value}
+                  onClick={() => chooseTimerAlert(option.value)}
+                >
+                  <IconTimer size={22} />
+                  <strong>{option.label}</strong>
+                  <small>
+                    {vibeUnsupported
+                      ? vibeOnly
+                        ? 'לא נתמך במכשיר הזה'
+                        : 'הרטט לא נתמך — ישתמש בצליל בלבד'
+                      : option.description}
+                  </small>
+                </button>
+              );
+            })}
           </div>
           <button
             type='button'

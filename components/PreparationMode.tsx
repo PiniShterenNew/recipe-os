@@ -2,7 +2,7 @@
 
 import type { Recipe } from '@/lib/recipes';
 import { scaleAmountText } from '@/lib/recipe-amount';
-import * as sfx from '@/lib/sounds';
+import { playSound, playCheckbox } from '@/lib/sounds';
 import BottomNav from './BottomNav';
 import {
   IconArrowLeft,
@@ -114,7 +114,7 @@ export default function PreparationMode({
                     type='checkbox'
                     checked={checked}
                     onChange={() => {
-                      sfx.playCheckbox();
+                      playCheckbox();
                       onToggleIngredient(ingredientId);
                     }}
                   />
@@ -142,7 +142,7 @@ export default function PreparationMode({
           <strong>מוכנים להתחיל?</strong>
           <span>הסימונים יישמרו גם אם תצאו לרגע.</span>
         </div>
-        <button type='button' className='prep-start' onClick={() => { sfx.playStepNext(); onStart(); }}>
+        <button type='button' className='prep-start' onClick={() => { playSound('cookingStart'); onStart(); }}>
           מתחילים לבשל
           <IconArrowLeft size={22} />
         </button>

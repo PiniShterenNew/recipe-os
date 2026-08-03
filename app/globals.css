@@ -2176,7 +2176,7 @@ html[data-theme='light'] .prep-footer {
   direction: ltr;
   border-top: 1px solid var(--line);
   background: var(--bg-elevated);
-  padding-bottom: var(--safe-bottom);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .cook-action {
@@ -3709,6 +3709,57 @@ html[data-theme='light'] .settings-reset:not(:disabled) {
   padding-inline: 12px;
   border: 1px solid var(--line-strong);
   background: var(--accent-dim);
+}
+
+.theme-option.unsupported {
+  opacity: 0.55;
+}
+
+.theme-option.unsupported small {
+  color: var(--danger);
+}
+
+.settings-toggle-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.settings-toggle-track {
+  position: relative;
+  width: 52px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  transition: background 200ms;
+  flex-shrink: 0;
+}
+
+.settings-toggle-btn.is-on .settings-toggle-track {
+  background: var(--accent);
+}
+
+.settings-toggle-thumb {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--bg-elevated);
+  transition: transform 200ms;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.settings-toggle-btn.is-on .settings-toggle-thumb {
+  transform: translateX(-22px);
 }
 
 .recipe-desktop-nav {

@@ -1,237 +1,282 @@
-type AudioWindow = Window & {
-  webkitAudioContext?: typeof AudioContext;
+import { vibrate } from './vibration';
+
+// ── Sound IDs ──────────────────────────────────────────────
+
+export type SoundId =
+  | 'buttonClick'
+  | 'secondaryClick'
+  | 'toggle'
+  | 'checkboxOn'
+  | 'checkboxOff'
+  | 'addIngredient'
+  | 'removeIngredient'
+  | 'saveRecipe'
+  | 'favorite'
+  | 'unfavorite'
+  | 'openModal'
+  | 'closeModal'
+  | 'swipe'
+  | 'navigation'
+  | 'success'
+  | 'warning'
+  | 'error'
+  | 'loaded'
+  | 'cookingStart'
+  | 'nextStep'
+  | 'previousStep'
+  | 'stepComplete'
+  | 'recipeComplete'
+  | 'timerStart'
+  | 'timerOneMinute'
+  | 'timerThirtySeconds'
+  | 'timerTick'
+  | 'timerFinished'
+  | 'timerReminder'
+  | 'generalNotification'
+  | 'generalReminder'
+  | 'shoppingReminder'
+  | 'cookingReminder'
+  | 'dailyReminder';
+
+// ── Volume categories ──────────────────────────────────────
+
+type SoundCategory = 'ui' | 'cooking' | 'timer' | 'notifications';
+
+const CATEGORY_VOLUME: Record<SoundCategory, number> = {
+  ui: 0.3,
+  cooking: 0.42,
+  timer: 0.55,
+  notifications: 0.48,
 };
 
-let ctx: AudioContext | null = null;
+// ── Sound registry ─────────────────────────────────────────
 
-function getContext(): AudioContext | null {
-  if (typeof window === 'undefined') return null;
-  const w = window as AudioWindow;
-  const Ctor = window.AudioContext ?? w.webkitAudioContext;
-  if (!Ctor) return null;
-  if (!ctx || ctx.state === 'closed') ctx = new Ctor();
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-  return ctx.state === 'running' ? ctx : null;
+interface SoundEntry {
+  path: string;
+  category: SoundCategory;
+  haptic?: number[];
 }
 
-interface Note {
-  freq: number;
-  start: number;
-  dur: number;
-  vol: number;
-  type?: OscillatorType;
+const SOUND_MAP: Record<SoundId, SoundEntry> = {
+  buttonClick:         { path: '/sounds/ui/button-click.wav',    category: 'ui', haptic: [40] },
+  secondaryClick:      { path: '/sounds/ui/secondary-click.wav', category: 'ui', haptic: [25] },
+  toggle:              { path: '/sounds/ui/toggle.wav',          category: 'ui', haptic: [30] },
+  checkboxOn:          { path: '/sounds/ui/checkbox-on.wav',     category: 'ui', haptic: [40] },
+  checkboxOff:         { path: '/sounds/ui/checkbox-off.wav',    category: 'ui', haptic: [25] },
+  addIngredient:       { path: '/sounds/ui/add.wav',             category: 'ui', haptic: [30, 20, 50] },
+  removeIngredient:    { path: '/sounds/ui/remove.wav',          category: 'ui', haptic: [50, 30, 30] },
+  saveRecipe:          { path: '/sounds/ui/save.wav',            category: 'ui', haptic: [60, 40, 60] },
+  favorite:            { path: '/sounds/ui/favorite.wav',        category: 'ui', haptic: [40, 30, 60] },
+  unfavorite:          { path: '/sounds/ui/unfavorite.wav',      category: 'ui', haptic: [30] },
+  openModal:           { path: '/sounds/ui/open.wav',            category: 'ui', haptic: [30] },
+  closeModal:          { path: '/sounds/ui/close.wav',           category: 'ui', haptic: [30] },
+  swipe:               { path: '/sounds/ui/swipe.wav',           category: 'ui' },
+  navigation:          { path: '/sounds/ui/navigation.wav',      category: 'ui' },
+  success:             { path: '/sounds/ui/success.wav',         category: 'ui', haptic: [60, 40, 60, 40, 100] },
+  warning:             { path: '/sounds/ui/warning.wav',         category: 'ui', haptic: [80, 60, 80] },
+  error:               { path: '/sounds/ui/error.wav',           category: 'ui', haptic: [60, 80, 120] },
+  loaded:              { path: '/sounds/ui/loaded.wav',          category: 'ui' },
+
+  cookingStart:        { path: '/sounds/cooking/cooking-start.wav',   category: 'cooking', haptic: [60, 40, 60, 40, 100] },
+  nextStep:            { path: '/sounds/cooking/next-step.wav',       category: 'cooking', haptic: [40, 30, 60] },
+  previousStep:        { path: '/sounds/cooking/previous-step.wav',   category: 'cooking', haptic: [40, 30, 60] },
+  stepComplete:        { path: '/sounds/cooking/step-complete.wav',   category: 'cooking', haptic: [40, 30, 40, 30, 60] },
+  recipeComplete:      { path: '/sounds/cooking/recipe-complete.wav', category: 'cooking', haptic: [80, 50, 80, 50, 80, 80, 200] },
+
+  timerStart:          { path: '/sounds/timer/timer-start.wav',    category: 'timer', haptic: [60, 40, 60, 40, 100] },
+  timerOneMinute:      { path: '/sounds/timer/one-minute.wav',     category: 'timer', haptic: [80, 60, 80] },
+  timerThirtySeconds:  { path: '/sounds/timer/thirty-seconds.wav', category: 'timer', haptic: [80, 60, 80] },
+  timerTick:           { path: '/sounds/timer/tick.wav',           category: 'timer' },
+  timerFinished:       { path: '/sounds/timer/timer-finished.wav', category: 'timer', haptic: [300, 150, 300, 150, 300, 200, 500] },
+  timerReminder:       { path: '/sounds/timer/reminder.wav',       category: 'timer', haptic: [300, 150, 300, 150, 300, 200, 500] },
+
+  generalNotification: { path: '/sounds/notifications/notification.wav', category: 'notifications', haptic: [80, 60, 80] },
+  generalReminder:     { path: '/sounds/notifications/reminder.wav',     category: 'notifications', haptic: [80, 60, 80] },
+  shoppingReminder:    { path: '/sounds/notifications/shopping.wav',     category: 'notifications', haptic: [80, 60, 80] },
+  cookingReminder:     { path: '/sounds/notifications/cooking.wav',      category: 'notifications', haptic: [80, 60, 80] },
+  dailyReminder:       { path: '/sounds/notifications/daily.wav',        category: 'notifications', haptic: [80, 60, 80] },
+};
+
+// ── Preload list (short, common sounds) ────────────────────
+
+const PRELOAD_IDS: SoundId[] = [
+  'buttonClick', 'secondaryClick', 'checkboxOn', 'checkboxOff',
+  'toggle', 'nextStep', 'previousStep', 'timerTick',
+];
+
+// ── State ──────────────────────────────────────────────────
+
+const STORAGE_KEY = 'recipe-os:sounds-enabled';
+const VOLUME_KEY = 'recipe-os:sounds-volume';
+const CHANGE_EVENT = 'recipe-os:sounds-changed';
+
+let soundsEnabled: boolean | null = null;
+let masterVolume: number | null = null;
+const audioCache = new Map<string, HTMLAudioElement>();
+let activeInstances = new Map<SoundId, HTMLAudioElement>();
+let preloaded = false;
+
+function isSsr(): boolean {
+  return typeof window === 'undefined';
 }
 
-function melody(notes: Note[], context: AudioContext) {
-  const t0 = context.currentTime;
-  for (const n of notes) {
-    const osc = context.createOscillator();
-    const gain = context.createGain();
-    const t = t0 + n.start;
-    osc.type = n.type ?? 'sine';
-    osc.frequency.setValueAtTime(n.freq, t);
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(n.vol, t + 0.01);
-    gain.gain.setValueAtTime(n.vol, t + n.dur * 0.6);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + n.dur);
-    osc.connect(gain);
-    gain.connect(context.destination);
-    osc.start(t);
-    osc.stop(t + n.dur + 0.01);
+function readEnabled(): boolean {
+  if (isSsr()) return true;
+  if (soundsEnabled !== null) return soundsEnabled;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    soundsEnabled = raw === null ? true : JSON.parse(raw) === true;
+  } catch {
+    soundsEnabled = true;
+  }
+  return soundsEnabled!;
+}
+
+function readVolume(): number {
+  if (isSsr()) return 0.7;
+  if (masterVolume !== null) return masterVolume;
+  try {
+    const raw = localStorage.getItem(VOLUME_KEY);
+    if (raw !== null) {
+      const v = parseFloat(raw);
+      masterVolume = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.7;
+    } else {
+      masterVolume = 0.7;
+    }
+  } catch {
+    masterVolume = 0.7;
+  }
+  return masterVolume!;
+}
+
+// ── Public API ─────────────────────────────────────────────
+
+export function getSoundsEnabled(): boolean {
+  return readEnabled();
+}
+
+export function setSoundsEnabled(enabled: boolean): void {
+  if (isSsr()) return;
+  soundsEnabled = enabled;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(enabled));
+  } catch {}
+  window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+}
+
+export function getSoundsVolume(): number {
+  return readVolume();
+}
+
+export function setSoundsVolume(volume: number): void {
+  if (isSsr()) return;
+  masterVolume = Math.max(0, Math.min(1, volume));
+  try {
+    localStorage.setItem(VOLUME_KEY, JSON.stringify(masterVolume));
+  } catch {}
+  window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+}
+
+export function subscribeSoundsChange(listener: () => void): () => void {
+  if (isSsr()) return () => {};
+  const handleStorage = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY || e.key === VOLUME_KEY) {
+      soundsEnabled = null;
+      masterVolume = null;
+      listener();
+    }
+  };
+  window.addEventListener(CHANGE_EVENT, listener);
+  window.addEventListener('storage', handleStorage);
+  return () => {
+    window.removeEventListener(CHANGE_EVENT, listener);
+    window.removeEventListener('storage', handleStorage);
+  };
+}
+
+export function preloadSounds(): void {
+  if (isSsr() || preloaded) return;
+  preloaded = true;
+  for (const id of PRELOAD_IDS) {
+    const entry = SOUND_MAP[id];
+    if (!audioCache.has(entry.path)) {
+      const audio = new Audio();
+      audio.preload = 'auto';
+      audio.src = entry.path;
+      audioCache.set(entry.path, audio);
+    }
   }
 }
 
-function haptic(pattern: number[]) {
-  if ('vibrate' in navigator) navigator.vibrate(pattern);
-}
+export function playSound(id: SoundId): void {
+  if (isSsr() || !readEnabled()) return;
 
-export function prime() {
-  const c = getContext();
-  if (!c) return;
-  const osc = c.createOscillator();
-  const g = c.createGain();
-  g.gain.value = 0.0001;
-  osc.connect(g);
-  g.connect(c.destination);
-  osc.start();
-  osc.stop(c.currentTime + 0.01);
-}
+  const entry = SOUND_MAP[id];
+  if (!entry) return;
 
-export function playStepNext() {
-  const c = getContext();
-  if (!c) return;
-  melody([
-    { freq: 523, start: 0,    dur: 0.1,  vol: 0.18 },
-    { freq: 659, start: 0.08, dur: 0.1,  vol: 0.22 },
-    { freq: 784, start: 0.16, dur: 0.15, vol: 0.25 },
-    { freq: 1047, start: 0.26, dur: 0.2, vol: 0.2, type: 'triangle' },
-  ], c);
-  haptic([40, 30, 60]);
-}
+  if (entry.haptic) vibrate(entry.haptic);
 
-export function playStepBack() {
-  const c = getContext();
-  if (!c) return;
-  melody([
-    { freq: 784, start: 0,    dur: 0.1,  vol: 0.18 },
-    { freq: 659, start: 0.08, dur: 0.1,  vol: 0.2 },
-    { freq: 523, start: 0.16, dur: 0.18, vol: 0.22 },
-  ], c);
-  haptic([40, 30, 60]);
-}
+  const vol = readVolume() * CATEGORY_VOLUME[entry.category];
 
-export function playTimerStart() {
-  const c = getContext();
-  if (!c) return;
-  melody([
-    { freq: 392, start: 0,    dur: 0.12, vol: 0.16 },
-    { freq: 494, start: 0.1,  dur: 0.12, vol: 0.18 },
-    { freq: 587, start: 0.2,  dur: 0.12, vol: 0.2 },
-    { freq: 784, start: 0.3,  dur: 0.25, vol: 0.25 },
-    { freq: 784, start: 0.3,  dur: 0.25, vol: 0.12, type: 'triangle' },
-  ], c);
-  haptic([60, 40, 60, 40, 100]);
-}
-
-export function playTimerPause() {
-  const c = getContext();
-  if (!c) return;
-  melody([
-    { freq: 659, start: 0,    dur: 0.18, vol: 0.16 },
-    { freq: 440, start: 0.15, dur: 0.25, vol: 0.14 },
-  ], c);
-  haptic([80, 60, 80]);
-}
-
-export function playTimerResume() {
-  const c = getContext();
-  if (!c) return;
-  melody([
-    { freq: 440, start: 0,    dur: 0.12, vol: 0.16 },
-    { freq: 659, start: 0.1,  dur: 0.18, vol: 0.2 },
-    { freq: 784, start: 0.22, dur: 0.15, vol: 0.18, type: 'triangle' },
-  ], c);
-  haptic([50, 30, 50, 30, 80]);
-}
-
-export function playTimerCancel() {
-  const c = getContext();
-  if (!c) return;
-  melody([
-    { freq: 523, start: 0,    dur: 0.15, vol: 0.14 },
-    { freq: 440, start: 0.12, dur: 0.15, vol: 0.12 },
-    { freq: 349, start: 0.24, dur: 0.22, vol: 0.1 },
-  ], c);
-  haptic([60, 80, 120]);
-}
-
-export function playAddMinute() {
-  const c = getContext();
-  if (!c) return;
-  melody([
-    { freq: 784, start: 0,    dur: 0.08, vol: 0.16 },
-    { freq: 988, start: 0.07, dur: 0.12, vol: 0.2 },
-  ], c);
-  haptic([30, 20, 50]);
-}
-
-export function playToggle(opening: boolean) {
-  const c = getContext();
-  if (!c) return;
-  if (opening) {
-    melody([
-      { freq: 440, start: 0,    dur: 0.08, vol: 0.12 },
-      { freq: 587, start: 0.06, dur: 0.08, vol: 0.14 },
-      { freq: 740, start: 0.12, dur: 0.12, vol: 0.16 },
-    ], c);
+  let audio = audioCache.get(entry.path);
+  if (audio) {
+    audio.currentTime = 0;
+    audio.volume = vol;
+    audio.play().catch(() => {});
   } else {
-    melody([
-      { freq: 740, start: 0,    dur: 0.08, vol: 0.12 },
-      { freq: 587, start: 0.06, dur: 0.08, vol: 0.14 },
-      { freq: 440, start: 0.12, dur: 0.12, vol: 0.12 },
-    ], c);
+    audio = new Audio(entry.path);
+    audio.volume = vol;
+    audioCache.set(entry.path, audio);
+    audio.play().catch(() => {});
   }
-  haptic([30]);
+
+  activeInstances.set(id, audio);
 }
 
-export function playVoiceStart() {
-  const c = getContext();
-  if (!c) return;
-  melody([
-    { freq: 587, start: 0,    dur: 0.08, vol: 0.14 },
-    { freq: 784, start: 0.06, dur: 0.08, vol: 0.18 },
-    { freq: 988, start: 0.12, dur: 0.1,  vol: 0.22 },
-    { freq: 1175, start: 0.2, dur: 0.15, vol: 0.18, type: 'triangle' },
-  ], c);
-  haptic([40, 30, 40, 30, 60]);
+export function stopSound(id: SoundId): void {
+  const audio = activeInstances.get(id);
+  if (!audio) return;
+  audio.pause();
+  audio.currentTime = 0;
+  activeInstances.delete(id);
 }
 
-export function playVoiceStop() {
-  const c = getContext();
-  if (!c) return;
-  melody([
-    { freq: 988, start: 0,    dur: 0.08, vol: 0.14 },
-    { freq: 784, start: 0.06, dur: 0.08, vol: 0.12 },
-    { freq: 587, start: 0.12, dur: 0.14, vol: 0.1 },
-  ], c);
-  haptic([50, 40, 30]);
+export function stopAllSounds(): void {
+  for (const [id, audio] of activeInstances) {
+    audio.pause();
+    audio.currentTime = 0;
+    activeInstances.delete(id);
+  }
 }
 
-export function playVoiceRecognized() {
-  const c = getContext();
-  if (!c) return;
-  melody([
-    { freq: 659, start: 0,    dur: 0.06, vol: 0.14, type: 'triangle' },
-    { freq: 988, start: 0.05, dur: 0.06, vol: 0.18, type: 'triangle' },
-    { freq: 1319, start: 0.1, dur: 0.14, vol: 0.22 },
-  ], c);
-  haptic([30, 20, 60]);
+// ── Priming (for iOS autoplay restrictions) ────────────────
+
+let primed = false;
+
+export function prime(): void {
+  if (isSsr() || primed) return;
+  primed = true;
+  preloadSounds();
+  const audio = new Audio();
+  audio.volume = 0.0001;
+  audio.src = SOUND_MAP.buttonClick.path;
+  audio.play().then(() => audio.pause()).catch(() => {});
 }
 
-export function playFinish() {
-  const c = getContext();
-  if (!c) return;
-  melody([
-    { freq: 523, start: 0,    dur: 0.15, vol: 0.2 },
-    { freq: 659, start: 0.12, dur: 0.15, vol: 0.22 },
-    { freq: 784, start: 0.24, dur: 0.15, vol: 0.24 },
-    { freq: 1047, start: 0.38, dur: 0.35, vol: 0.28 },
-    { freq: 523, start: 0.38, dur: 0.35, vol: 0.1, type: 'triangle' },
-    { freq: 784, start: 0.38, dur: 0.35, vol: 0.1, type: 'triangle' },
-    { freq: 1319, start: 0.6, dur: 0.3,  vol: 0.15, type: 'triangle' },
-    { freq: 1568, start: 0.7, dur: 0.25, vol: 0.1, type: 'triangle' },
-  ], c);
-  haptic([80, 50, 80, 50, 80, 80, 200]);
-}
+// ── Legacy-compatible named exports ────────────────────────
 
-export function playCheckbox() {
-  const c = getContext();
-  if (!c) return;
-  melody([
-    { freq: 1200, start: 0,    dur: 0.04, vol: 0.12 },
-    { freq: 1800, start: 0.03, dur: 0.06, vol: 0.16 },
-    { freq: 2400, start: 0.06, dur: 0.08, vol: 0.12, type: 'triangle' },
-  ], c);
-  haptic([40]);
-}
-
-export function playDismiss() {
-  const c = getContext();
-  if (!c) return;
-  melody([
-    { freq: 659, start: 0,    dur: 0.1,  vol: 0.12 },
-    { freq: 494, start: 0.08, dur: 0.12, vol: 0.1 },
-    { freq: 349, start: 0.16, dur: 0.16, vol: 0.08 },
-  ], c);
-  haptic([50, 30, 30]);
-}
-
-export function playTap() {
-  const c = getContext();
-  if (!c) return;
-  melody([
-    { freq: 800, start: 0, dur: 0.05, vol: 0.1 },
-    { freq: 1200, start: 0.02, dur: 0.04, vol: 0.08, type: 'triangle' },
-  ], c);
-  haptic([25]);
-}
+export function playStepNext()       { playSound('nextStep'); }
+export function playStepBack()       { playSound('previousStep'); }
+export function playTimerStart()     { playSound('timerStart'); }
+export function playTimerPause()     { playSound('secondaryClick'); }
+export function playTimerResume()    { playSound('timerStart'); }
+export function playTimerCancel()    { playSound('closeModal'); }
+export function playAddMinute()      { playSound('secondaryClick'); }
+export function playToggle(_opening: boolean) { playSound('toggle'); }
+export function playVoiceStart()     { playSound('openModal'); }
+export function playVoiceStop()      { playSound('closeModal'); }
+export function playVoiceRecognized(){ playSound('success'); }
+export function playFinish()         { playSound('recipeComplete'); }
+export function playCheckbox()       { playSound('checkboxOn'); }
+export function playDismiss()        { playSound('closeModal'); }
+export function playTap()            { playSound('buttonClick'); }

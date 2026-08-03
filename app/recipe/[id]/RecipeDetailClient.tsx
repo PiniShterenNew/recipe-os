@@ -15,6 +15,7 @@ import {
   toggleFavorite,
   type CookingSession,
 } from '@/lib/storage';
+import { playSound } from '@/lib/sounds';
 import CookingMode from '@/components/CookingMode';
 import CookingComplete from '@/components/CookingComplete';
 import PreparationMode from '@/components/PreparationMode';
@@ -149,9 +150,11 @@ export default function RecipeDetailClient({
 
   const handleFavorite = useCallback(() => {
     if (!recipe) return;
+    const wasFav = fav;
     toggleFavorite(recipe.id);
     setFav((value) => !value);
-  }, [recipe]);
+    playSound(wasFav ? 'unfavorite' : 'favorite');
+  }, [recipe, fav]);
 
   const showView = useCallback((nextView: RecipeView, push = false) => {
     const hash = nextView === 'detail' ? '' : `#${nextView}`;
