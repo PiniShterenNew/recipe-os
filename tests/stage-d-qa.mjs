@@ -39,11 +39,21 @@ try {
   await page
     .getByRole('button', { name: /מה צריך בשלב הזה/ })
     .click();
-  await page.locator('.step-ingredient-option input').check();
+  await page.locator('.step-ingredient-option').click();
   await page.getByLabel('טיפ לשלב 1').fill('חותכים לקוביות שוות');
   await page.getByLabel('טיימר לשלב 1').fill('2');
   await page.getByRole('button', { name: 'שמירת מתכון' }).click();
-  await page.getByRole('heading', { name: 'מרק שלבים' }).waitFor();
+  await page
+    .getByRole('heading', { name: 'מרק שלבים' })
+    .waitFor({ timeout: 5_000 })
+    .catch(async (error) => {
+      const formError = await page.locator('.form-error').textContent();
+      const currentUrl = page.url();
+      process.stderr.write(
+        `${JSON.stringify({ currentUrl, formError }, null, 2)}\n`,
+      );
+      throw error;
+    });
 
   let stored = await page.evaluate(() =>
     JSON.parse(localStorage.getItem('recipe-os:custom-recipes')),

@@ -111,14 +111,15 @@ export default function RecipeDetailClient({
       }
 
       const nextView =
-        hash === '#continue'
-          ? session.phase
-          : hash === '#prep'
-            ? 'prep'
-            : hash === '#cooking'
-              ? 'cooking'
-              : 'detail';
-      if (hash === '#continue') {
+        hash === '#prep'
+          ? 'prep'
+          : hash === '#cooking'
+            ? 'cooking'
+            : session.phase;
+      if (
+        hash === '#continue' ||
+        (hash !== '#prep' && hash !== '#cooking')
+      ) {
         window.history.replaceState(
           null,
           '',

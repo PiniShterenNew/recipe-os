@@ -4,6 +4,7 @@ import '@fontsource/assistant/500.css';
 import '@fontsource/assistant/600.css';
 import '@fontsource/assistant/700.css';
 import ThemeController from '@/components/ThemeController';
+import ActiveCookingTimer from '@/components/ActiveCookingTimer';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -69,6 +70,7 @@ export default function RootLayout({
       </head>
       <body>
         <ThemeController />
+        <ActiveCookingTimer />
         {children}
         <script
           dangerouslySetInnerHTML={{

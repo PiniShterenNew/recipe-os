@@ -5,20 +5,24 @@
 - The active product is the Next.js application under app/, components/, and lib/.
 - src/ is an inactive legacy prototype. Keep it in the repository, but do not use it as the implementation target unless the user explicitly requests legacy prototype work.
 - For active product work, use npm run dev for preview and npm run build for production verification.
-- The active product is mobile-first, Hebrew RTL, dark kitchen-oriented, and intentionally simple.
+- The active product is mobile-first, Hebrew RTL, kitchen-oriented, and intentionally simple. Dark is the default, while the user-selected light appearance must remain light across every route and state.
 - Stage A cooking stabilization is complete. Preserve its timer, session, voice, navigation, and accessibility behavior.
 - Stage B uses one local RecipeRepository for built-in, imported, and manually created recipes. Search, My Recipes, forms, details, and cooking all read through that repository.
-- Stage C adds a preparation phase with serving scaling and a persistent ingredient checklist, protects an active cooking session when another recipe is opened, records recently cooked recipes, and keeps cooking mode dark even when the local app appearance is light.
+- Stage C adds a preparation phase with serving scaling and a persistent ingredient checklist, protects an active cooking session when another recipe is opened, records recently cooked recipes, and applies the selected appearance consistently through recipe details, preparation, cooking, and completion.
 - Stage D makes manually created and imported recipes cooking-ready. Recipe steps store ingredient relationships as IDs that resolve through the recipe ingredient list, plus optional guidance and timer seconds. Preserve legacy embedded step ingredients as a read fallback for existing recipes.
 - Desktop uses a persistent right-side navigation rail with all five primary destinations; mobile keeps the five-item RTL bottom navigation with Add centered.
 - My Recipes contains two internal tabs: recipes the user added and recipes the user liked. Liked recipes resolve through the unified repository so built-in and user-created recipes behave consistently.
-- Settings are intentionally limited to real local preferences: display name, app appearance, and resetting saved cooking progress. Do not add non-functional toggles.
+- Settings are intentionally limited to real local preferences: display name, app appearance, timer alert mode, and resetting saved cooking progress. Do not add non-functional toggles.
+- Timer sound uses a shared, user-gesture-primed browser AudioContext and plays a clear multi-note alert when sound is enabled. Keep vibration as a device-dependent companion or alternative, not a substitute for the selected sound alert.
 - Cooking steps must clearly distinguish the current instruction, optional guidance, and what comes next. The final step uses an explicit Finish action that clears the saved cooking session.
+- An active cooking timer is visible in a compact global top banner across application routes and links directly back to the saved cooking step. Opening the recipe that owns an active session resumes its saved preparation or cooking phase by default.
+- Screen-awake controls must use the browser Screen Wake Lock API, reflect whether a lock is actually active or unsupported, persist the user's choice locally, and reacquire the lock after the app becomes visible again. A running global timer also keeps the screen awake while the app is open when that preference is enabled.
 - Destructive confirmations use styled in-product confirmation panels; do not fall back to browser-default confirm dialogs.
 - Search uses a custom RTL clear action and hides the browser-native search cancel control.
 - Recipe creation prioritizes URL import, then presents manual/review forms as three numbered chunks: details, ingredients, and preparation. Optional image and description fields stay collapsed for a new manual recipe.
 - Step-level cooking details stay subordinate inside the preparation chunk. Each step can link existing ingredients, add optional guidance, and set an optional timer; ingredient names and quantities must remain owned by the recipe ingredient list rather than duplicated in the editor.
 - Multi-line recipe fields grow with their content and never expose native textarea scrollbars or resize handles.
+- Mobile typography uses a larger, consistent scale for body copy, controls, metadata, and cards; do not regress to tiny caption or navigation text.
 - Motion is restrained and functional: animate spatial reordering, direction-aware cooking-step changes, expandable content, and state feedback. Preserve reduced-motion preferences and avoid decorative motion that competes with cooking instructions.
 - Recipe import accepts JSON-LD ingredient strings, arrays, structured objects, and `@list` wrappers. Never invent ingredients when the source page does not provide them.
 - Web Push remains outside the current product stage and must not be implemented unless the user explicitly starts it.

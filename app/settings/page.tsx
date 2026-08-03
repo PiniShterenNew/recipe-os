@@ -7,20 +7,26 @@ import {
   IconInfo,
   IconMonitor,
   IconMoon,
+  IconPlay,
   IconSun,
+  IconTimer,
   IconUser,
 } from '@/components/Icons';
 import { recipeRepository } from '@/lib/recipe-repository';
+import { playTimerAlertSound, primeTimerAudio } from '@/lib/timer-audio';
 import {
   clearCookingSession,
   getCookingSession,
   getFavorites,
   getRecentlyCooked,
+  getTimerAlertPreference,
   getThemePreference,
   getUserName,
+  setTimerAlertPreference,
   setThemePreference,
   setUserName,
   type CookingSession,
+  type TimerAlertPreference,
   type ThemePreference,
 } from '@/lib/storage';
 
@@ -56,10 +62,34 @@ const themeOptions: Array<{
   },
 ];
 
+const timerAlertOptions: Array<{
+  value: TimerAlertPreference;
+  label: string;
+  description: string;
+}> = [
+  {
+    value: 'sound-vibration',
+    label: 'צליל ורטט',
+    description: 'ההתראה הבולטת ביותר',
+  },
+  {
+    value: 'sound',
+    label: 'צליל בלבד',
+    description: 'מתאים למכשיר על השיש',
+  },
+  {
+    value: 'vibration',
+    label: 'רטט בלבד',
+    description: 'ללא צליל',
+  },
+];
+
 export default function SettingsPage() {
   const [name, setName] = useState('');
   const [savedName, setSavedName] = useState('');
   const [theme, setTheme] = useState<ThemePreference>('dark');
+  const [timerAlert, setTimerAlert] =
+    useState<TimerAlertPreference>('sound-vibration');
   const [session, setSession] = useState<CookingSession | null>(null);
   const [stats, setStats] = useState<ProfileStats>({
     added: 0,
@@ -75,6 +105,7 @@ export default function SettingsPage() {
     setName(storedName);
     setSavedName(storedName);
     setTheme(getThemePreference());
+    setTimerAlert(getTimerAlertPreference());
     setSession(getCookingSession());
     setStats({
       added: recipeRepository.getMine().length,
@@ -105,6 +136,37 @@ export default function SettingsPage() {
         : preference === 'dark'
           ? 'המראה הכהה הופעל'
           : 'המראה יתאים את עצמו למכשיר',
+    );
+  };
+
+  const chooseTimerAlert = (preference: TimerAlertPreference) => {
+    setTimerAlert(preference);
+    setTimerAlertPreference(preference);
+    setMessage(
+      preference === 'sound-vibration'
+        ? 'התראת הטיימר תשתמש בצליל וברטט'
+        : preference === 'sound'
+          ? 'התראת הטיימר תשתמש בצליל'
+          : 'התראת הטיימר תשתמש ברטט',
+    );
+  };
+
+  const previewTimerAlert = async () => {
+    let soundPlayed = true;
+
+    if (timerAlert !== 'vibration') {
+      await primeTimerAudio();
+      soundPlayed = await playTimerAlertSound();
+    }
+
+    if (timerAlert !== 'sound' && typeof navigator !== 'undefined') {
+      navigator.vibrate?.([180, 90, 180]);
+    }
+
+    setMessage(
+      soundPlayed
+        ? 'זו ההתראה שתושמע בסיום הטיימר'
+        : 'הדפדפן חסם את הצליל. נסו ללחוץ שוב על בדיקת ההתראה',
     );
   };
 
@@ -190,7 +252,7 @@ export default function SettingsPage() {
         <section className='settings-section' aria-labelledby='appearance-title'>
           <div className='settings-section-heading'>
             <h2 id='appearance-title'>מראה האפליקציה</h2>
-            <p>בחרו את המראה שנוח לכם. מצב הבישול נשאר כהה וממוקד.</p>
+            <p>בחרו את המראה שנוח לכם. הבחירה חלה על כל מסכי האפליקציה.</p>
           </div>
           <div
             className='theme-options'
@@ -215,6 +277,49 @@ export default function SettingsPage() {
               );
             })}
           </div>
+        </section>
+
+        <section className='settings-section' aria-labelledby='timer-alert-title'>
+          <div className='settings-section-row'>
+            <span className='settings-row-icon' aria-hidden='true'>
+              <IconTimer size={22} />
+            </span>
+            <div className='settings-section-heading'>
+              <h2 id='timer-alert-title'>התראת טיימר</h2>
+              <p>
+                בחרו איך האפליקציה תודיע כשהטיימר מסתיים. התמיכה ברטט
+                תלויה במכשיר ובדפדפן.
+              </p>
+            </div>
+          </div>
+          <div
+            className='theme-options timer-alert-options'
+            role='radiogroup'
+            aria-labelledby='timer-alert-title'
+          >
+            {timerAlertOptions.map((option) => (
+              <button
+                key={option.value}
+                type='button'
+                className={`theme-option ${timerAlert === option.value ? 'is-active' : ''}`}
+                role='radio'
+                aria-checked={timerAlert === option.value}
+                onClick={() => chooseTimerAlert(option.value)}
+              >
+                <IconTimer size={22} />
+                <strong>{option.label}</strong>
+                <small>{option.description}</small>
+              </button>
+            ))}
+          </div>
+          <button
+            type='button'
+            className='secondary-action timer-alert-preview'
+            onClick={previewTimerAlert}
+          >
+            <IconPlay size={18} />
+            בדיקת ההתראה
+          </button>
         </section>
 
         <section className='settings-section' aria-labelledby='cooking-title'>

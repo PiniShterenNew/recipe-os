@@ -5,12 +5,18 @@ const KEYS = {
   userName: 'recipe-os:user-name',
   cookingSession: 'recipe-os:cooking-session',
   themePreference: 'recipe-os:theme-preference',
+  timerAlertPreference: 'recipe-os:timer-alert-preference',
+  keepScreenAwake: 'recipe-os:keep-screen-awake',
 } as const;
 
 const FAVORITES_CHANGE_EVENT = 'recipe-os:favorites-changed';
 const THEME_CHANGE_EVENT = 'recipe-os:theme-changed';
+const COOKING_SESSION_CHANGE_EVENT = 'recipe-os:cooking-session-changed';
+const TIMER_PREFERENCE_CHANGE_EVENT = 'recipe-os:timer-preference-changed';
+const KEEP_AWAKE_CHANGE_EVENT = 'recipe-os:keep-awake-changed';
 
 export type ThemePreference = 'dark' | 'light' | 'system';
+export type TimerAlertPreference = 'sound-vibration' | 'sound' | 'vibration';
 
 export type StoredCookingTimer = {
   recipeId: string;
@@ -113,6 +119,62 @@ export function subscribeThemePreference(listener: () => void) {
   };
 }
 
+export function getTimerAlertPreference(): TimerAlertPreference {
+  const preference = get<TimerAlertPreference>(
+    KEYS.timerAlertPreference,
+    'sound-vibration',
+  );
+  return preference === 'sound' || preference === 'vibration'
+    ? preference
+    : 'sound-vibration';
+}
+
+export function setTimerAlertPreference(
+  preference: TimerAlertPreference,
+) {
+  set(KEYS.timerAlertPreference, preference);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(TIMER_PREFERENCE_CHANGE_EVENT));
+  }
+}
+
+export function subscribeTimerAlertPreference(listener: () => void) {
+  if (typeof window === 'undefined') return () => undefined;
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === KEYS.timerAlertPreference) listener();
+  };
+  window.addEventListener(TIMER_PREFERENCE_CHANGE_EVENT, listener);
+  window.addEventListener('storage', handleStorage);
+  return () => {
+    window.removeEventListener(TIMER_PREFERENCE_CHANGE_EVENT, listener);
+    window.removeEventListener('storage', handleStorage);
+  };
+}
+
+export function getKeepScreenAwake(): boolean {
+  return get(KEYS.keepScreenAwake, true);
+}
+
+export function setKeepScreenAwake(keepAwake: boolean) {
+  set(KEYS.keepScreenAwake, keepAwake);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(KEEP_AWAKE_CHANGE_EVENT));
+  }
+}
+
+export function subscribeKeepScreenAwake(listener: () => void) {
+  if (typeof window === 'undefined') return () => undefined;
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === KEYS.keepScreenAwake) listener();
+  };
+  window.addEventListener(KEEP_AWAKE_CHANGE_EVENT, listener);
+  window.addEventListener('storage', handleStorage);
+  return () => {
+    window.removeEventListener(KEEP_AWAKE_CHANGE_EVENT, listener);
+    window.removeEventListener('storage', handleStorage);
+  };
+}
+
 export function getFavorites(): string[] {
   return get<string[]>(KEYS.favorites, []);
 }
@@ -194,6 +256,9 @@ export function saveCookingSession(session: CookingSessionInput) {
     version: 2,
     updatedAt: Date.now(),
   });
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(COOKING_SESSION_CHANGE_EVENT));
+  }
 }
 
 export function clearCookingSession() {
@@ -201,4 +266,18 @@ export function clearCookingSession() {
   try {
     localStorage.removeItem(KEYS.cookingSession);
   } catch {}
+  window.dispatchEvent(new CustomEvent(COOKING_SESSION_CHANGE_EVENT));
+}
+
+export function subscribeCookingSession(listener: () => void) {
+  if (typeof window === 'undefined') return () => undefined;
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === KEYS.cookingSession) listener();
+  };
+  window.addEventListener(COOKING_SESSION_CHANGE_EVENT, listener);
+  window.addEventListener('storage', handleStorage);
+  return () => {
+    window.removeEventListener(COOKING_SESSION_CHANGE_EVENT, listener);
+    window.removeEventListener('storage', handleStorage);
+  };
 }

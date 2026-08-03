@@ -41,24 +41,6 @@ html[data-theme='light'] {
   --danger: #c43f3f;
 }
 
-html[data-theme='light'] .recipe-hero,
-html[data-theme='light'] .prep-hero,
-html[data-theme='light'] .cooking-page,
-html[data-theme='light'] .cooking-complete-page {
-  --bg: #0a0d0c;
-  --bg-elevated: #111512;
-  --bg-card: #151a17;
-  --text: #f3f1e9;
-  --text-secondary: #c2c5c0;
-  --muted: #a6aaa5;
-  --faint: #696e69;
-  --accent: #a8d64d;
-  --accent-dim: rgba(168, 214, 77, 0.12);
-  --accent-hover: #b8e35d;
-  --line: #2b312d;
-  --line-strong: #3b453a;
-}
-
 * {
   box-sizing: border-box;
   margin: 0;
@@ -4025,6 +4007,274 @@ html[data-theme='light'] .settings-reset:not(:disabled) {
 
   .danger-action:hover {
     background: rgba(229, 77, 77, 0.2);
+  }
+}
+
+/* ============ COMPLETE LIGHT THEME ============ */
+
+html[data-theme='light'] .card-badge {
+  border: 1px solid rgba(23, 32, 25, 0.12);
+  background: rgba(255, 253, 248, 0.9);
+  color: var(--text);
+  box-shadow: 0 4px 14px rgba(23, 32, 25, 0.12);
+}
+
+html[data-theme='light'] .recipe-hero-shade {
+  background: linear-gradient(
+    180deg,
+    rgba(245, 242, 234, 0.18) 0%,
+    rgba(245, 242, 234, 0.38) 42%,
+    rgba(245, 242, 234, 0.96) 100%
+  );
+}
+
+html[data-theme='light'] .recipe-detail-title,
+html[data-theme='light'] .step-main-title {
+  text-shadow: none;
+}
+
+html[data-theme='light'] .hero-back,
+html[data-theme='light'] .servings-control,
+html[data-theme='light'] .prep-back,
+html[data-theme='light'] .cooking-exit {
+  border-color: rgba(23, 32, 25, 0.16);
+  background: rgba(255, 253, 248, 0.84);
+  color: var(--text);
+  box-shadow: 0 4px 16px rgba(23, 32, 25, 0.1);
+}
+
+html[data-theme='light'] .recipe-meta-pill {
+  background: rgba(255, 253, 248, 0.74);
+  color: var(--text-secondary);
+}
+
+html[data-theme='light'] .prep-hero-shade {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(245, 242, 234, 0.16),
+      rgba(245, 242, 234, 0.58) 46%,
+      var(--bg) 100%
+    ),
+    linear-gradient(
+      90deg,
+      rgba(255, 253, 248, 0.22),
+      rgba(245, 242, 234, 0.74)
+    );
+}
+
+html[data-theme='light'] .cooking-bg {
+  opacity: 0.28;
+}
+
+html[data-theme='light'] .cooking-bg-shade {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 253, 248, 0.76) 0%,
+    rgba(245, 242, 234, 0.9) 38%,
+    rgba(245, 242, 234, 0.98) 72%,
+    var(--bg) 100%
+  );
+}
+
+html[data-theme='light'] .cooking-ingredients,
+html[data-theme='light'] .cooking-timer-panel,
+html[data-theme='light'] .cooking-timer:active {
+  background: rgba(255, 253, 248, 0.84);
+}
+
+html[data-theme='light'] .cooking-complete-bg {
+  opacity: 0.3;
+}
+
+html[data-theme='light'] .cooking-complete-shade {
+  background:
+    linear-gradient(
+      135deg,
+      rgba(255, 253, 248, 0.72),
+      rgba(245, 242, 234, 0.94) 55%,
+      var(--bg)
+    ),
+    rgba(245, 242, 234, 0.32);
+}
+
+html[data-theme='light'] .cooking-complete-content {
+  border-color: var(--line);
+  background: rgba(255, 253, 248, 0.88);
+  box-shadow: 0 18px 50px rgba(23, 32, 25, 0.14);
+}
+
+html[data-theme='light'] .form-footer-actions,
+html[data-theme='light'] .bottom-nav {
+  background: rgba(255, 253, 248, 0.96);
+}
+
+/* ============ GLOBAL ACTIVE TIMER ============ */
+
+.active-timer-banner {
+  position: fixed;
+  z-index: 90;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  left: 50%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% - 24px);
+  max-width: 460px;
+  min-height: 58px;
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--bg-elevated) 94%, transparent);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.28);
+  color: var(--text);
+  backdrop-filter: blur(16px);
+  transform: translateX(-50%);
+}
+
+.active-timer-banner.is-complete {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-dim) 70%, var(--bg-elevated));
+}
+
+.active-timer-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+.active-timer-copy {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.active-timer-copy strong,
+.active-timer-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.active-timer-copy strong {
+  font-size: 15px;
+}
+
+.active-timer-copy small {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.active-timer-value {
+  color: var(--accent);
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+@media (min-width: 1024px) {
+  .active-timer-banner {
+    left: calc(50% - 110px);
+  }
+}
+
+/* ============ MOBILE TYPE SCALE ============ */
+
+@media (max-width: 767px) {
+  body {
+    font-size: 17px;
+    line-height: 1.5;
+  }
+
+  body p {
+    font-size: 16px !important;
+  }
+
+  body small {
+    font-size: 14px !important;
+    line-height: 1.35;
+  }
+
+  body :is(button, input, textarea, select, label) {
+    font-size: 16px !important;
+  }
+
+  .nav-item,
+  .nav-add {
+    font-size: 14px !important;
+  }
+
+  .header-title {
+    font-size: 24px;
+  }
+
+  .home-title {
+    font-size: 38px;
+  }
+
+  .section-title,
+  .form-section-title h2,
+  .settings-section-heading h2,
+  .settings-intro h2 {
+    font-size: 22px;
+  }
+
+  .card-title {
+    font-size: 20px;
+  }
+
+  .card-subtitle,
+  .ingredient-name,
+  .step-title,
+  .profile-identity-copy p,
+  .recipe-form-intro p {
+    font-size: 16px;
+  }
+
+  .card-meta,
+  .recipe-meta-pill,
+  .ingredient-amount,
+  .ingredient-unit,
+  .step-timer-badge,
+  .step-linked-ingredients,
+  .favorites-count {
+    font-size: 15px;
+  }
+
+  .section-kicker,
+  .profile-header-kicker,
+  .profile-eyebrow,
+  .flow-step-label,
+  .prep-eyebrow,
+  .prep-section-kicker,
+  .cooking-complete-eyebrow,
+  .cooking-step-count,
+  .timer-label,
+  .card-badge {
+    font-size: 14px;
+  }
+
+  .field-input {
+    min-height: 50px;
+  }
+
+  .active-timer-banner {
+    min-height: 64px;
+  }
+
+  .active-timer-copy strong {
+    font-size: 17px;
+  }
+
+  .active-timer-value {
+    font-size: 22px;
   }
 }
 

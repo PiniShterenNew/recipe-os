@@ -9,6 +9,7 @@ import { IconArrowLeft, IconChef } from '@/components/Icons';
 import {
   getCookingSession,
   getRecentlyCooked,
+  subscribeCookingSession,
   type CookingSession,
 } from '@/lib/storage';
 
@@ -38,7 +39,12 @@ export default function HomeClient() {
 
   useEffect(() => {
     refresh();
-    return recipeRepository.subscribe(refresh);
+    const unsubscribeRecipes = recipeRepository.subscribe(refresh);
+    const unsubscribeCooking = subscribeCookingSession(refresh);
+    return () => {
+      unsubscribeRecipes();
+      unsubscribeCooking();
+    };
   }, [refresh]);
 
   return (

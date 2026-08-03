@@ -3,10 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Recipe } from '@/lib/recipes';
 import { scaleAmountText } from '@/lib/recipe-amount';
+import {
+  playTimerAlertSound,
+  primeTimerAudio,
+} from '@/lib/timer-audio';
 import RecipeImage from './RecipeImage';
 import {
+  getKeepScreenAwake,
   getCookingSession,
+  getTimerAlertPreference,
   saveCookingSession,
+  setKeepScreenAwake,
   type StoredCookingTimer,
 } from '@/lib/storage';
 import {
@@ -49,7 +56,6 @@ type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 type BrowserWindow = Window & {
   SpeechRecognition?: SpeechRecognitionConstructor;
   webkitSpeechRecognition?: SpeechRecognitionConstructor;
-  webkitAudioContext?: typeof AudioContext;
 };
 
 type StepDirection = 'next' | 'back';
@@ -80,6 +86,8 @@ export default function CookingMode({
   const [stepDirection, setStepDirection] = useState<StepDirection>('next');
   const [ingredientsOpen, setIngredientsOpen] = useState(true);
   const [awake, setAwake] = useState(true);
+  const [wakeLockActive, setWakeLockActive] = useState(false);
+  const [wakeLockSupported, setWakeLockSupported] = useState(true);
   const [listening, setListening] = useState(false);
   const [voiceMessage, setVoiceMessage] = useState('הבא, חזור, טיימר');
   const [timer, setTimer] = useState<StoredCookingTimer | null>(null);
@@ -89,7 +97,6 @@ export default function CookingMode({
   const [confirmFinish, setConfirmFinish] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
   const completingTimerRef = useRef(false);
   const finishConfirmRef = useRef<HTMLButtonElement | null>(null);
 
@@ -99,6 +106,8 @@ export default function CookingMode({
 
   useEffect(() => {
     const session = getCookingSession();
+    setAwake(getKeepScreenAwake());
+    setWakeLockSupported('wakeLock' in navigator);
     if (session?.recipeId === recipe.id) {
       setStepIndex(
         Math.max(0, Math.min(session.stepIndex, Math.max(steps.length - 1, 0))),
@@ -132,11 +141,27 @@ export default function CookingMode({
 
   const requestWakeLock = useCallback(async () => {
     if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') {
+      setWakeLockActive(false);
+      setWakeLockSupported('wakeLock' in navigator);
+      return;
+    }
+    if (wakeLockRef.current && !wakeLockRef.current.released) {
+      setWakeLockActive(true);
       return;
     }
     try {
-      wakeLockRef.current = await navigator.wakeLock.request('screen');
-    } catch {}
+      const sentinel = await navigator.wakeLock.request('screen');
+      wakeLockRef.current = sentinel;
+      setWakeLockActive(true);
+      sentinel.addEventListener('release', () => {
+        if (wakeLockRef.current === sentinel) {
+          wakeLockRef.current = null;
+          setWakeLockActive(false);
+        }
+      });
+    } catch {
+      setWakeLockActive(false);
+    }
   }, []);
 
   const releaseWakeLock = useCallback(async () => {
@@ -145,6 +170,15 @@ export default function CookingMode({
       await wakeLockRef.current.release();
     } catch {}
     wakeLockRef.current = null;
+    setWakeLockActive(false);
+  }, []);
+
+  const toggleWakeLock = useCallback(() => {
+    setAwake((current) => {
+      const next = !current;
+      setKeepScreenAwake(next);
+      return next;
+    });
   }, []);
 
   useEffect(() => {
@@ -179,38 +213,6 @@ export default function CookingMode({
       : timer.remainingSeconds
     : step?.timerSeconds ?? 0;
 
-  const ensureAudioContext = useCallback(async () => {
-    const browserWindow = window as BrowserWindow;
-    const AudioContextConstructor =
-      window.AudioContext ?? browserWindow.webkitAudioContext;
-    if (!AudioContextConstructor) return null;
-    if (!audioContextRef.current) {
-      audioContextRef.current = new AudioContextConstructor();
-    }
-    if (audioContextRef.current.state === 'suspended') {
-      try {
-        await audioContextRef.current.resume();
-      } catch {}
-    }
-    return audioContextRef.current;
-  }, []);
-
-  const playTimerSound = useCallback(async () => {
-    try {
-      const context = await ensureAudioContext();
-      if (!context) return;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = 'sine';
-      oscillator.frequency.value = 880;
-      gain.gain.value = 0.18;
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start();
-      oscillator.stop(context.currentTime + 0.45);
-    } catch {}
-  }, [ensureAudioContext]);
-
   useEffect(() => {
     if (
       timer?.status !== 'running' ||
@@ -222,16 +224,18 @@ export default function CookingMode({
     completingTimerRef.current = true;
     setTimer(null);
     setTimerMessage('הטיימר הסתיים');
-    playTimerSound();
-    if ('vibrate' in navigator) {
+    const alertPreference = getTimerAlertPreference();
+    if (alertPreference !== 'vibration') {
+      playTimerAlertSound();
+    }
+    if (alertPreference !== 'sound' && 'vibrate' in navigator) {
       navigator.vibrate([250, 120, 250]);
     }
-  }, [now, playTimerSound, timer]);
+  }, [now, timer]);
 
   useEffect(() => {
     return () => {
       recognitionRef.current?.abort();
-      audioContextRef.current?.close().catch(() => undefined);
     };
   }, []);
 
@@ -243,7 +247,7 @@ export default function CookingMode({
     const timestamp = Date.now();
     completingTimerRef.current = false;
     setTimerMessage('');
-    ensureAudioContext();
+    primeTimerAudio();
 
     if (!timer) {
       const durationSeconds = step?.timerSeconds ?? 0;
@@ -284,7 +288,7 @@ export default function CookingMode({
       status: 'running',
     });
     setNow(timestamp);
-  }, [ensureAudioContext, recipe.id, step?.timerSeconds, stepIndex, timer]);
+  }, [recipe.id, step?.timerSeconds, stepIndex, timer]);
 
   const addMinute = useCallback(() => {
     if (!timer) return;
@@ -470,12 +474,25 @@ export default function CookingMode({
           </p>
         </div>
         <button
-          className={`cooking-awake ${awake ? 'on' : ''}`}
-          onClick={() => setAwake((value) => !value)}
+          className={`cooking-awake ${wakeLockActive ? 'on' : ''}`}
+          onClick={toggleWakeLock}
           aria-pressed={awake}
+          title={
+            wakeLockSupported
+              ? 'שמירת המסך דלוק בזמן הבישול'
+              : 'המכשיר אינו תומך בנעילת מסך מהדפדפן'
+          }
         >
           <IconLightning size={14} />
-          <span>{awake ? 'פעיל' : 'כבוי'}</span>
+          <span>
+            {!wakeLockSupported
+              ? 'לא נתמך'
+              : wakeLockActive
+                ? 'פעיל'
+                : awake
+                  ? 'ממתין'
+                  : 'כבוי'}
+          </span>
           <span className='cooking-awake-dot' />
         </button>
       </header>
