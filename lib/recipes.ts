@@ -1,5 +1,5 @@
 export type Ingredient = {
-  id: number;
+  id: number | string;
   name: string;
   amount: string;
   unit: string;
@@ -8,10 +8,11 @@ export type Ingredient = {
 };
 
 export type RecipeStep = {
-  id: number;
+  id: number | string;
   title: string;
   titleLines?: string[];
   note: string;
+  ingredientIds?: Array<number | string>;
   ingredients: { amount: string; name: string; image?: string }[];
   timerSeconds?: number;
 };
@@ -19,17 +20,30 @@ export type RecipeStep = {
 export type Recipe = {
   id: string;
   title: string;
-  subtitle: string;
+  description: string;
   image: string;
   servings: number;
   totalTime: string;
+  prepTime?: string;
+  cookTime?: string;
   difficulty: string;
   tags: string[];
   ingredients: Ingredient[];
   steps: RecipeStep[];
+  sourceUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+  isBuiltIn: boolean;
 };
 
-export const recipes: Recipe[] = [
+type BuiltInRecipeSeed = Omit<
+  Recipe,
+  'description' | 'sourceUrl' | 'createdAt' | 'updatedAt' | 'isBuiltIn'
+> & {
+  subtitle: string;
+};
+
+const recipeSeeds: BuiltInRecipeSeed[] = [
   {
     id: "thai-green-curry",
     title: "קארי ירוק תאילנדי",
@@ -160,6 +174,17 @@ export const recipes: Recipe[] = [
     ],
   },
 ];
+
+const BUILT_IN_DATE = '2026-01-01T00:00:00.000Z';
+
+export const recipes: Recipe[] = recipeSeeds.map(({ subtitle, ...recipe }) => ({
+  ...recipe,
+  description: subtitle,
+  sourceUrl: null,
+  createdAt: BUILT_IN_DATE,
+  updatedAt: BUILT_IN_DATE,
+  isBuiltIn: true,
+}));
 
 export function getRecipe(id: string): Recipe | undefined {
   return recipes.find((r) => r.id === id);

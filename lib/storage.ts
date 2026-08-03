@@ -1,16 +1,42 @@
-import type { Recipe } from "./recipes";
-import { recipes as builtinRecipes } from "./recipes";
-
 const KEYS = {
-  onboarded: "recipe-os:onboarded",
-  favorites: "recipe-os:favorites",
-  customRecipes: "recipe-os:custom-recipes",
-  recentlyCooked: "recipe-os:recently-cooked",
-  userName: "recipe-os:user-name",
+  onboarded: 'recipe-os:onboarded',
+  favorites: 'recipe-os:favorites',
+  recentlyCooked: 'recipe-os:recently-cooked',
+  userName: 'recipe-os:user-name',
+  cookingSession: 'recipe-os:cooking-session',
+  themePreference: 'recipe-os:theme-preference',
 } as const;
 
+const FAVORITES_CHANGE_EVENT = 'recipe-os:favorites-changed';
+const THEME_CHANGE_EVENT = 'recipe-os:theme-changed';
+
+export type ThemePreference = 'dark' | 'light' | 'system';
+
+export type StoredCookingTimer = {
+  recipeId: string;
+  stepIndex: number;
+  durationSeconds: number;
+  remainingSeconds: number;
+  startedAt: number;
+  dueAt: number;
+  status: 'running' | 'paused';
+};
+
+export type CookingSession = {
+  version: 2;
+  recipeId: string;
+  phase: 'prep' | 'cooking';
+  selectedServings: number | null;
+  checkedIngredientIds: string[];
+  stepIndex: number;
+  timer: StoredCookingTimer | null;
+  updatedAt: number;
+};
+
+export type CookingSessionInput = Omit<CookingSession, 'version' | 'updatedAt'>;
+
 function get<T>(key: string, fallback: T): T {
-  if (typeof window === "undefined") return fallback;
+  if (typeof window === 'undefined') return fallback;
   try {
     const raw = localStorage.getItem(key);
     if (raw === null) return fallback;
@@ -21,13 +47,11 @@ function get<T>(key: string, fallback: T): T {
 }
 
 function set(key: string, value: unknown) {
-  if (typeof window === "undefined") return;
+  if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {}
 }
-
-// --- Onboarding ---
 
 export function isOnboarded(): boolean {
   return get(KEYS.onboarded, false);
@@ -37,17 +61,57 @@ export function setOnboarded() {
   set(KEYS.onboarded, true);
 }
 
-// --- User name ---
-
 export function getUserName(): string {
-  return get(KEYS.userName, "");
+  return get(KEYS.userName, '');
 }
 
 export function setUserName(name: string) {
   set(KEYS.userName, name);
 }
 
-// --- Favorites ---
+export function getThemePreference(): ThemePreference {
+  const preference = get<ThemePreference>(KEYS.themePreference, 'dark');
+  return preference === 'light' || preference === 'system'
+    ? preference
+    : 'dark';
+}
+
+export function applyThemePreference(preference: ThemePreference) {
+  if (typeof window === 'undefined') return;
+  const resolved =
+    preference === 'system'
+      ? window.matchMedia('(prefers-color-scheme: light)').matches
+        ? 'light'
+        : 'dark'
+      : preference;
+  document.documentElement.dataset.theme = resolved;
+  document.documentElement.dataset.themePreference = preference;
+  document.documentElement.style.colorScheme = resolved;
+  document
+    .querySelector('meta[name=theme-color]')
+    ?.setAttribute('content', resolved === 'light' ? '#f5f2ea' : '#0a0d0c');
+}
+
+export function setThemePreference(preference: ThemePreference) {
+  set(KEYS.themePreference, preference);
+  applyThemePreference(preference);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT));
+  }
+}
+
+export function subscribeThemePreference(listener: () => void) {
+  if (typeof window === 'undefined') return () => undefined;
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === KEYS.themePreference) listener();
+  };
+  window.addEventListener(THEME_CHANGE_EVENT, listener);
+  window.addEventListener('storage', handleStorage);
+  return () => {
+    window.removeEventListener(THEME_CHANGE_EVENT, listener);
+    window.removeEventListener('storage', handleStorage);
+  };
+}
 
 export function getFavorites(): string[] {
   return get<string[]>(KEYS.favorites, []);
@@ -59,51 +123,29 @@ export function toggleFavorite(recipeId: string): string[] {
     ? current.filter((id) => id !== recipeId)
     : [...current, recipeId];
   set(KEYS.favorites, next);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(FAVORITES_CHANGE_EVENT));
+  }
   return next;
+}
+
+export function subscribeFavorites(listener: () => void) {
+  if (typeof window === 'undefined') return () => undefined;
+
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === KEYS.favorites) listener();
+  };
+  window.addEventListener(FAVORITES_CHANGE_EVENT, listener);
+  window.addEventListener('storage', handleStorage);
+  return () => {
+    window.removeEventListener(FAVORITES_CHANGE_EVENT, listener);
+    window.removeEventListener('storage', handleStorage);
+  };
 }
 
 export function isFavorite(recipeId: string): boolean {
   return getFavorites().includes(recipeId);
 }
-
-// --- Custom / saved recipes ---
-
-export function getSavedRecipes(): Recipe[] {
-  return get<Recipe[]>(KEYS.customRecipes, []);
-}
-
-export function saveRecipe(recipe: Recipe) {
-  const current = getSavedRecipes();
-  const exists = current.findIndex((r) => r.id === recipe.id);
-  if (exists >= 0) {
-    current[exists] = recipe;
-  } else {
-    current.push(recipe);
-  }
-  set(KEYS.customRecipes, current);
-}
-
-export function deleteRecipe(recipeId: string) {
-  const current = getSavedRecipes().filter((r) => r.id !== recipeId);
-  set(KEYS.customRecipes, current);
-}
-
-// --- All recipes (builtin + custom) ---
-
-export function getAllRecipes(): Recipe[] {
-  const custom = getSavedRecipes();
-  const customIds = new Set(custom.map((r) => r.id));
-  const builtin = builtinRecipes.filter((r) => !customIds.has(r.id));
-  return [...custom, ...builtin];
-}
-
-export function findRecipe(id: string): Recipe | undefined {
-  const custom = getSavedRecipes().find((r) => r.id === id);
-  if (custom) return custom;
-  return builtinRecipes.find((r) => r.id === id);
-}
-
-// --- Recently cooked ---
 
 export function getRecentlyCooked(): string[] {
   return get<string[]>(KEYS.recentlyCooked, []);
@@ -113,4 +155,50 @@ export function markCooked(recipeId: string) {
   const current = getRecentlyCooked().filter((id) => id !== recipeId);
   current.unshift(recipeId);
   set(KEYS.recentlyCooked, current.slice(0, 10));
+}
+
+export function getCookingSession(): CookingSession | null {
+  const session = get<Partial<CookingSession> | null>(KEYS.cookingSession, null);
+  if (
+    !session ||
+    typeof session.recipeId !== 'string' ||
+    !Number.isInteger(session.stepIndex)
+  ) {
+    return null;
+  }
+  return {
+    version: 2,
+    recipeId: session.recipeId,
+    phase: session.phase === 'prep' ? 'prep' : 'cooking',
+    selectedServings:
+      typeof session.selectedServings === 'number' &&
+      Number.isFinite(session.selectedServings) &&
+      session.selectedServings > 0
+        ? session.selectedServings
+        : null,
+    checkedIngredientIds: Array.isArray(session.checkedIngredientIds)
+      ? session.checkedIngredientIds.filter(
+          (id): id is string => typeof id === 'string',
+        )
+      : [],
+    stepIndex: session.stepIndex as number,
+    timer: session.timer ?? null,
+    updatedAt:
+      typeof session.updatedAt === 'number' ? session.updatedAt : Date.now(),
+  };
+}
+
+export function saveCookingSession(session: CookingSessionInput) {
+  set(KEYS.cookingSession, {
+    ...session,
+    version: 2,
+    updatedAt: Date.now(),
+  });
+}
+
+export function clearCookingSession() {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem(KEYS.cookingSession);
+  } catch {}
 }

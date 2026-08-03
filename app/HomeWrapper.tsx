@@ -43,7 +43,7 @@ export default function HomeWrapper({
           </p>
           <h1 className="home-title">מה מבשלים היום?</h1>
           <p className="home-subtitle">
-            כל המתכונים האהובים במקום אחד, עם מצב בישול חכם
+            בוחרים מתכון, מתארגנים יחד ומבשלים שלב אחר שלב
           </p>
         </section>
       )}

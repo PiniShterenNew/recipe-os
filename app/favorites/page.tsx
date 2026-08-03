@@ -25,7 +25,7 @@ export default function FavoritesPage() {
 
   return (
     <div className="app-shell">
-      <header className="app-header">
+      <header className="app-header brand-header">
         <span className="header-title">
           Recipe<span className="header-accent">OS</span>
         </span>

@@ -1,256 +1,703 @@
-"use client";
+'use client';
 
-import { useEffect, useRef, useState, useCallback } from "react";
-import Image from "next/image";
-import type { Recipe } from "@/lib/recipes";
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Recipe } from '@/lib/recipes';
+import { scaleAmountText } from '@/lib/recipe-amount';
+import RecipeImage from './RecipeImage';
+import {
+  getCookingSession,
+  saveCookingSession,
+  type StoredCookingTimer,
+} from '@/lib/storage';
 import {
   IconArrowLeft,
   IconArrowRight,
+  IconCheck,
   IconChevronDown,
-  IconChevronUp,
   IconLightning,
   IconMic,
   IconPause,
   IconPlay,
+  IconPlus,
   IconTimer,
   IconX,
-} from "./Icons";
+} from './Icons';
+
+type SpeechResultEvent = Event & {
+  results: {
+    [index: number]: {
+      [index: number]: { transcript: string };
+    };
+  };
+};
+
+type SpeechRecognitionLike = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((event: SpeechResultEvent) => void) | null;
+  onerror: ((event: Event & { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+};
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+
+type BrowserWindow = Window & {
+  SpeechRecognition?: SpeechRecognitionConstructor;
+  webkitSpeechRecognition?: SpeechRecognitionConstructor;
+  webkitAudioContext?: typeof AudioContext;
+};
+
+type StepDirection = 'next' | 'back';
 
 function formatTime(seconds: number) {
-  const m = Math.floor(seconds / 60).toString().padStart(2, "0");
-  const s = (seconds % 60).toString().padStart(2, "0");
-  return `${m}:${s}`;
+  const minutes = Math.floor(seconds / 60).toString().padStart(2, '0');
+  const remaining = (seconds % 60).toString().padStart(2, '0');
+  return `${minutes}:${remaining}`;
 }
 
 export default function CookingMode({
   recipe,
+  selectedServings,
+  checkedIngredientIds,
   onExit,
+  onFinish,
 }: {
   recipe: Recipe;
+  selectedServings: number;
+  checkedIngredientIds: string[];
   onExit: () => void;
+  onFinish: () => void;
 }) {
   const steps = recipe.steps;
+  const servingRatio = selectedServings / recipe.servings;
+  const [ready, setReady] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
+  const [stepDirection, setStepDirection] = useState<StepDirection>('next');
   const [ingredientsOpen, setIngredientsOpen] = useState(true);
   const [awake, setAwake] = useState(true);
   const [listening, setListening] = useState(false);
-  const [timerRunning, setTimerRunning] = useState(false);
-  const [timerSeconds, setTimerSeconds] = useState(steps[0]?.timerSeconds ?? 0);
-  const voiceTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [voiceMessage, setVoiceMessage] = useState('הבא, חזור, טיימר');
+  const [timer, setTimer] = useState<StoredCookingTimer | null>(null);
+  const [timerMessage, setTimerMessage] = useState('');
+  const [now, setNow] = useState(() => Date.now());
+  const [confirmAdvance, setConfirmAdvance] = useState(false);
+  const [confirmFinish, setConfirmFinish] = useState(false);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const completingTimerRef = useRef(false);
+  const finishConfirmRef = useRef<HTMLButtonElement | null>(null);
 
   const step = steps[stepIndex];
   const previous = steps[stepIndex - 1];
   const next = steps[stepIndex + 1];
 
   useEffect(() => {
-    setTimerRunning(false);
-    setTimerSeconds(step?.timerSeconds ?? 0);
-  }, [step?.id, step?.timerSeconds]);
+    const session = getCookingSession();
+    if (session?.recipeId === recipe.id) {
+      setStepIndex(
+        Math.max(0, Math.min(session.stepIndex, Math.max(steps.length - 1, 0))),
+      );
+      if (session.timer?.recipeId === recipe.id) {
+        setTimer(session.timer);
+      }
+    }
+    setNow(Date.now());
+    setReady(true);
+  }, [recipe.id, steps.length]);
 
   useEffect(() => {
-    if (!timerRunning || timerSeconds <= 0) return;
-    const interval = setInterval(() => {
-      setTimerSeconds((v) => {
-        if (v <= 1) {
-          setTimerRunning(false);
-          if ("vibrate" in navigator) navigator.vibrate([200, 100, 200]);
-          return 0;
-        }
-        return v - 1;
-      });
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [timerRunning, timerSeconds]);
+    if (!ready) return;
+    saveCookingSession({
+      recipeId: recipe.id,
+      phase: 'cooking',
+      selectedServings,
+      checkedIngredientIds,
+      stepIndex,
+      timer,
+    });
+  }, [
+    checkedIngredientIds,
+    ready,
+    recipe.id,
+    selectedServings,
+    stepIndex,
+    timer,
+  ]);
 
   const requestWakeLock = useCallback(async () => {
-    if (!("wakeLock" in navigator)) return;
+    if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') {
+      return;
+    }
     try {
-      wakeLockRef.current = await navigator.wakeLock.request("screen");
+      wakeLockRef.current = await navigator.wakeLock.request('screen');
     } catch {}
   }, []);
 
   const releaseWakeLock = useCallback(async () => {
-    if (wakeLockRef.current) {
+    if (!wakeLockRef.current) return;
+    try {
       await wakeLockRef.current.release();
-      wakeLockRef.current = null;
-    }
+    } catch {}
+    wakeLockRef.current = null;
   }, []);
 
   useEffect(() => {
-    if (awake) {
-      requestWakeLock();
-    } else {
+    if (awake) requestWakeLock();
+    else releaseWakeLock();
+
+    const handleVisibility = () => {
+      setNow(Date.now());
+      if (awake && document.visibilityState === 'visible') requestWakeLock();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', handleVisibility);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', handleVisibility);
       releaseWakeLock();
+    };
+  }, [awake, releaseWakeLock, requestWakeLock]);
+
+  useEffect(() => {
+    if (timer?.status !== 'running') return;
+    const refresh = () => setNow(Date.now());
+    refresh();
+    const interval = window.setInterval(refresh, 500);
+    return () => window.clearInterval(interval);
+  }, [timer?.status, timer?.dueAt]);
+
+  const timerSeconds = timer
+    ? timer.status === 'running'
+      ? Math.max(0, Math.ceil((timer.dueAt - now) / 1000))
+      : timer.remainingSeconds
+    : step?.timerSeconds ?? 0;
+
+  const ensureAudioContext = useCallback(async () => {
+    const browserWindow = window as BrowserWindow;
+    const AudioContextConstructor =
+      window.AudioContext ?? browserWindow.webkitAudioContext;
+    if (!AudioContextConstructor) return null;
+    if (!audioContextRef.current) {
+      audioContextRef.current = new AudioContextConstructor();
     }
-    return () => { releaseWakeLock(); };
-  }, [awake, requestWakeLock, releaseWakeLock]);
+    if (audioContextRef.current.state === 'suspended') {
+      try {
+        await audioContextRef.current.resume();
+      } catch {}
+    }
+    return audioContextRef.current;
+  }, []);
+
+  const playTimerSound = useCallback(async () => {
+    try {
+      const context = await ensureAudioContext();
+      if (!context) return;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.value = 880;
+      gain.gain.value = 0.18;
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.45);
+    } catch {}
+  }, [ensureAudioContext]);
+
+  useEffect(() => {
+    if (
+      timer?.status !== 'running' ||
+      timer.dueAt > now ||
+      completingTimerRef.current
+    ) {
+      return;
+    }
+    completingTimerRef.current = true;
+    setTimer(null);
+    setTimerMessage('הטיימר הסתיים');
+    playTimerSound();
+    if ('vibrate' in navigator) {
+      navigator.vibrate([250, 120, 250]);
+    }
+  }, [now, playTimerSound, timer]);
 
   useEffect(() => {
     return () => {
-      if (voiceTimeout.current) clearTimeout(voiceTimeout.current);
+      recognitionRef.current?.abort();
+      audioContextRef.current?.close().catch(() => undefined);
     };
   }, []);
 
-  const goNext = () => setStepIndex((i) => Math.min(i + 1, steps.length - 1));
-  const goBack = () => setStepIndex((i) => Math.max(i - 1, 0));
+  useEffect(() => {
+    if (confirmFinish) finishConfirmRef.current?.focus();
+  }, [confirmFinish]);
 
-  const simulateVoice = () => {
-    if (voiceTimeout.current) clearTimeout(voiceTimeout.current);
-    setListening(true);
-    voiceTimeout.current = setTimeout(() => {
+  const startOrToggleTimer = useCallback(() => {
+    const timestamp = Date.now();
+    completingTimerRef.current = false;
+    setTimerMessage('');
+    ensureAudioContext();
+
+    if (!timer) {
+      const durationSeconds = step?.timerSeconds ?? 0;
+      if (!durationSeconds) {
+        setTimerMessage('אין טיימר בשלב הזה');
+        return;
+      }
+      setTimer({
+        recipeId: recipe.id,
+        stepIndex,
+        durationSeconds,
+        remainingSeconds: durationSeconds,
+        startedAt: timestamp,
+        dueAt: timestamp + durationSeconds * 1000,
+        status: 'running',
+      });
+      setNow(timestamp);
+      return;
+    }
+
+    if (timer.status === 'running') {
+      const remainingSeconds = Math.max(
+        0,
+        Math.ceil((timer.dueAt - timestamp) / 1000),
+      );
+      setTimer({
+        ...timer,
+        remainingSeconds,
+        status: 'paused',
+      });
+      setNow(timestamp);
+      return;
+    }
+
+    setTimer({
+      ...timer,
+      dueAt: timestamp + timer.remainingSeconds * 1000,
+      status: 'running',
+    });
+    setNow(timestamp);
+  }, [ensureAudioContext, recipe.id, step?.timerSeconds, stepIndex, timer]);
+
+  const addMinute = useCallback(() => {
+    if (!timer) return;
+    setTimer((current) => {
+      if (!current) return null;
+      return {
+        ...current,
+        durationSeconds: current.durationSeconds + 60,
+        remainingSeconds: current.remainingSeconds + 60,
+        dueAt: current.dueAt + 60_000,
+      };
+    });
+    setTimerMessage('נוספה דקה');
+    setNow(Date.now());
+  }, [timer]);
+
+  const cancelTimer = useCallback(() => {
+    setTimer(null);
+    setTimerMessage('הטיימר בוטל');
+    setConfirmAdvance(false);
+  }, []);
+
+  const goNext = useCallback(() => {
+    if (!steps[stepIndex + 1]) {
+      setConfirmFinish(true);
+      return;
+    }
+    if (timer) {
+      setConfirmAdvance(true);
+      return;
+    }
+    setStepDirection('next');
+    setStepIndex((index) => Math.min(index + 1, steps.length - 1));
+    setTimerMessage('');
+    setConfirmFinish(false);
+  }, [stepIndex, steps, timer]);
+
+  const keepTimerAndAdvance = useCallback(() => {
+    setConfirmAdvance(false);
+    setStepDirection('next');
+    setStepIndex((index) => Math.min(index + 1, steps.length - 1));
+    setTimerMessage('');
+  }, [steps.length]);
+
+  const cancelTimerAndAdvance = useCallback(() => {
+    setTimer(null);
+    setConfirmAdvance(false);
+    setStepDirection('next');
+    setStepIndex((index) => Math.min(index + 1, steps.length - 1));
+    setTimerMessage('');
+  }, [steps.length]);
+
+  const goBack = useCallback(() => {
+    setConfirmAdvance(false);
+    setConfirmFinish(false);
+    setStepDirection('back');
+    setStepIndex((index) => Math.max(index - 1, 0));
+    setTimerMessage('');
+  }, []);
+
+  const finishCooking = useCallback(() => {
+    setTimer(null);
+    setConfirmFinish(false);
+    recognitionRef.current?.abort();
+    onFinish();
+  }, [onFinish]);
+
+  const handleVoiceCommand = useCallback(
+    (transcript: string) => {
+      const command = transcript.trim().replace(/[.,!?]/g, '');
+      setVoiceMessage(`זוהה: ${command}`);
+      if (command.includes('הבא')) {
+        goNext();
+      } else if (command.includes('חזור')) {
+        goBack();
+      } else if (command.includes('טיימר')) {
+        startOrToggleTimer();
+      } else {
+        setVoiceMessage(`לא זוהתה פקודה: ${command}`);
+      }
+    },
+    [goBack, goNext, startOrToggleTimer],
+  );
+
+  const startListening = useCallback(() => {
+    if (listening) {
+      recognitionRef.current?.stop();
+      return;
+    }
+
+    const browserWindow = window as BrowserWindow;
+    const Recognition =
+      browserWindow.SpeechRecognition ??
+      browserWindow.webkitSpeechRecognition;
+
+    if (!Recognition) {
+      setVoiceMessage('הדפדפן הזה אינו תומך בזיהוי קולי');
+      return;
+    }
+
+    const recognition = new Recognition();
+    recognition.lang = 'he-IL';
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onresult = (event) => {
+      const transcript = event.results[0]?.[0]?.transcript ?? '';
+      if (transcript) handleVoiceCommand(transcript);
+    };
+    recognition.onerror = (event) => {
+      setVoiceMessage(
+        event.error === 'not-allowed'
+          ? 'לא ניתנה גישה למיקרופון'
+          : 'לא הצלחתי לזהות פקודה',
+      );
+    };
+    recognition.onend = () => {
       setListening(false);
-      goNext();
-    }, 1400);
-  };
+      recognitionRef.current = null;
+    };
 
-  if (!step) return null;
+    recognitionRef.current = recognition;
+    setListening(true);
+    setVoiceMessage('מקשיב...');
+    try {
+      recognition.start();
+    } catch {
+      setListening(false);
+      recognitionRef.current = null;
+      setVoiceMessage('לא ניתן להפעיל זיהוי קולי');
+    }
+  }, [handleVoiceCommand, listening]);
+
+  if (!ready || !step) return null;
+
+  const timerIsRunning = timer?.status === 'running';
+  const isLastStep = !next;
+  const linkedStepIngredients = (step.ingredientIds ?? [])
+    .map((ingredientId) =>
+      recipe.ingredients.find(
+        (ingredient) => String(ingredient.id) === String(ingredientId),
+      ),
+    )
+    .filter(
+      (
+        ingredient,
+      ): ingredient is Recipe['ingredients'][number] => Boolean(ingredient),
+    )
+    .map((ingredient) => ({
+      id: ingredient.id,
+      amount: [ingredient.amount, ingredient.unit].filter(Boolean).join(' '),
+      name: ingredient.name,
+      image: ingredient.image,
+    }));
+  const stepIngredients =
+    linkedStepIngredients.length > 0
+      ? linkedStepIngredients
+      : step.ingredients;
 
   return (
-    <div className="cooking-page fade-in">
-      <Image
+    <div className='cooking-page fade-in'>
+      <RecipeImage
         src={recipe.image}
-        alt=""
+        alt=''
         fill
-        className="cooking-bg"
-        style={{ objectFit: "cover", objectPosition: "40% center" }}
+        className='cooking-bg'
         priority
       />
-      <div className="cooking-bg-shade" />
+      <div className='cooking-bg-shade' />
 
-      <header className="cooking-header">
-        <button className="cooking-exit" onClick={onExit} aria-label="יציאה ממצב בישול">
+      <header className='cooking-header'>
+        <button
+          className='cooking-exit'
+          onClick={onExit}
+          aria-label='יציאה ממצב בישול'
+        >
           <IconX size={22} />
         </button>
-        <div className="cooking-header-text">
-          <h1 className="cooking-recipe-title">{recipe.title}</h1>
-          <p className="cooking-step-count">
+        <div className='cooking-header-text'>
+          <h1 className='cooking-recipe-title'>{recipe.title}</h1>
+          <p className='cooking-step-count'>
             שלב {stepIndex + 1} מתוך {steps.length}
           </p>
         </div>
         <button
-          className={`cooking-awake ${awake ? "on" : ""}`}
-          onClick={() => setAwake((v) => !v)}
+          className={`cooking-awake ${awake ? 'on' : ''}`}
+          onClick={() => setAwake((value) => !value)}
           aria-pressed={awake}
         >
           <IconLightning size={14} />
-          <span>{awake ? "פעיל" : "כבוי"}</span>
-          <span className="cooking-awake-dot" />
+          <span>{awake ? 'פעיל' : 'כבוי'}</span>
+          <span className='cooking-awake-dot' />
         </button>
       </header>
 
-      <div className="cooking-body">
-        <div className="step-display">
+      <div className='cooking-body'>
+        <div
+          className={`step-display step-transition-${stepDirection}`}
+          key={step.id}
+        >
           {previous && (
-            <div className="step-prev-label">
+            <div className='step-prev-label'>
               <strong>הושלם</strong>
               <span>{previous.title}</span>
             </div>
           )}
 
-          <h2 className="step-main-title">
+          <p className='step-current-label'>מה עושים עכשיו</p>
+
+          <h2 className='step-main-title'>
             {step.titleLines
               ? step.titleLines.map((line) => <span key={line}>{line}</span>)
               : step.title}
           </h2>
-          <p className="step-main-note">{step.note}</p>
-
-          {next ? (
-            <p className="step-next-preview">{next.title}</p>
-          ) : (
-            <p className="step-next-preview">המנה מוכנה להגשה</p>
+          {step.note && (
+            <div className='step-main-note'>
+              <strong>כדאי לדעת</strong>
+              <p>{step.note}</p>
+            </div>
           )}
+
+          <div className={`step-next-preview ${isLastStep ? 'last' : ''}`}>
+            <strong>{next ? 'אחר כך' : 'זה השלב האחרון'}</strong>
+            <span>
+              {next
+                ? next.title
+                : 'כשהמנה מוכנה, לחצו על סיום כדי לסגור את מצב הבישול.'}
+            </span>
+          </div>
         </div>
       </div>
 
-      <div className="cooking-ingredients">
+      <div className='cooking-ingredients'>
         <button
-          className="ingredients-toggle"
-          onClick={() => setIngredientsOpen((v) => !v)}
+          className='ingredients-toggle'
+          onClick={() => setIngredientsOpen((value) => !value)}
           aria-expanded={ingredientsOpen}
         >
           <span>מה על השיש עכשיו</span>
-          {ingredientsOpen ? <IconChevronDown /> : <IconChevronUp />}
+          <IconChevronDown className={ingredientsOpen ? 'is-open' : ''} />
         </button>
-        {ingredientsOpen && (
-          <div className="cooking-ingredient-list">
-            {step.ingredients.length > 0 ? (
-              step.ingredients.map((ing) => (
-                <div className="cooking-ingredient-row" key={ing.name}>
-                  {ing.image ? (
-                    <Image
-                      src={ing.image}
-                      alt=""
+        <div
+          className={`cooking-ingredient-shell ${ingredientsOpen ? 'is-open' : ''}`}
+          aria-hidden={!ingredientsOpen}
+          inert={ingredientsOpen ? undefined : true}
+        >
+          <div className='cooking-ingredient-list' key={step.id}>
+            {stepIngredients.length > 0 ? (
+              stepIngredients.map((ingredient) => (
+                <div
+                  className='cooking-ingredient-row'
+                  key={
+                    'id' in ingredient
+                      ? String(ingredient.id)
+                      : `${ingredient.name}-${ingredient.amount}`
+                  }
+                >
+                  {ingredient.image ? (
+                    <RecipeImage
+                      src={ingredient.image}
+                      alt=''
                       width={48}
                       height={48}
-                      className="cooking-ingredient-img"
+                      className='cooking-ingredient-img'
                     />
                   ) : (
                     <div
-                      className="cooking-ingredient-img"
-                      style={{ background: "var(--bg-card)" }}
+                      className='cooking-ingredient-img'
+                      style={{ background: 'var(--bg-card)' }}
                     />
                   )}
                   <div>
-                    <div className="cooking-ingredient-amount">{ing.amount}</div>
-                    <div className="cooking-ingredient-name">{ing.name}</div>
+                    <div className='cooking-ingredient-amount'>
+                      {scaleAmountText(ingredient.amount, servingRatio)}
+                    </div>
+                    <div className='cooking-ingredient-name'>
+                      {ingredient.name}
+                    </div>
                   </div>
                 </div>
               ))
             ) : (
-              <p className="cooking-empty-ingredients">
-                לא צריך להוסיף מרכיבים בשלב הזה.
+              <p className='cooking-empty-ingredients'>
+                לא סומנו מרכיבים נפרדים לשלב הזה. פעלו לפי הוראת ההכנה
+                שמופיעה למעלה.
               </p>
             )}
           </div>
-        )}
+        </div>
       </div>
 
-      {step.timerSeconds ? (
-        <button
-          className={`cooking-timer ${timerRunning ? "running" : ""}`}
-          onClick={() => setTimerRunning((v) => !v)}
-          aria-label={timerRunning ? "השהיית הטיימר" : "הפעלת הטיימר"}
-        >
-          <IconTimer size={24} className="timer-icon" />
-          <span className="timer-value">{formatTime(timerSeconds)}</span>
-          <span className="timer-label">טיימר</span>
-          {timerRunning ? (
-            <IconPause size={20} className="timer-play" />
-          ) : (
-            <IconPlay size={20} className="timer-play" />
+      {(timer || step.timerSeconds || timerMessage) && (
+        <section className='cooking-timer-panel' aria-label='טיימר'>
+          {(timer || step.timerSeconds) && (
+            <button
+              className={`cooking-timer ${timerIsRunning ? 'running' : ''}`}
+              onClick={startOrToggleTimer}
+              aria-label={
+                timerIsRunning
+                  ? 'השהיית הטיימר'
+                  : timer
+                    ? 'המשך הטיימר'
+                    : 'הפעלת הטיימר'
+              }
+            >
+              <IconTimer size={24} className='timer-icon' />
+              <span className='timer-value'>{formatTime(timerSeconds)}</span>
+              <span className='timer-label'>
+                {timer?.status === 'paused'
+                  ? 'מושהה'
+                  : timer && timer.stepIndex !== stepIndex
+                    ? `טיימר משלב ${timer.stepIndex + 1}`
+                    : 'טיימר'}
+              </span>
+              {timerIsRunning ? (
+                <IconPause size={20} className='timer-play' />
+              ) : (
+                <IconPlay size={20} className='timer-play' />
+              )}
+            </button>
           )}
-        </button>
-      ) : null}
+          {timer && (
+            <div className='timer-secondary-actions'>
+              <button onClick={addMinute}>
+                <IconPlus size={15} />
+                דקה
+              </button>
+              <button onClick={cancelTimer}>ביטול</button>
+            </div>
+          )}
+          {timerMessage && (
+            <p
+              className={`timer-message ${timerMessage === 'הטיימר הסתיים' ? 'complete' : ''}`}
+              role='status'
+              aria-live='assertive'
+            >
+              {timerMessage}
+            </p>
+          )}
+          {confirmAdvance && (
+            <div className='timer-step-confirm' role='alert'>
+              <p>יש טיימר פעיל. מה לעשות איתו?</p>
+              <button onClick={keepTimerAndAdvance}>להשאיר ולהמשיך</button>
+              <button onClick={cancelTimerAndAdvance}>לבטל ולהמשיך</button>
+            </div>
+          )}
+        </section>
+      )}
 
-      <nav className="cooking-actions" aria-label="ניווט שלבים">
-        <button
-          className="cook-action cook-action-next"
-          onClick={goNext}
-          disabled={!next}
+      {confirmFinish && (
+        <section
+          className='cooking-finish-confirm'
+          role='alert'
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setConfirmFinish(false);
+          }}
         >
-          <IconArrowLeft size={30} />
-          <span className="cook-action-label">הבא</span>
+          <div>
+            <h3>סיימתם לבשל?</h3>
+            <p>
+              {timer
+                ? 'הטיימר הפעיל יבוטל והתקדמות הבישול תיסגר.'
+                : 'התקדמות הבישול תיסגר ותוכלו לחזור למתכון.'}
+            </p>
+          </div>
+          <div className='cooking-finish-actions'>
+            <button
+              ref={finishConfirmRef}
+              className='finish-confirm-primary'
+              onClick={finishCooking}
+            >
+              כן, סיימנו
+            </button>
+            <button
+              className='finish-confirm-secondary'
+              onClick={() => setConfirmFinish(false)}
+            >
+              עוד לא
+            </button>
+          </div>
+        </section>
+      )}
+
+      <nav className='cooking-actions' aria-label='ניווט שלבים'>
+        <button
+          className={`cook-action cook-action-next ${isLastStep ? 'finish' : ''}`}
+          onClick={goNext}
+        >
+          {isLastStep ? <IconCheck size={28} /> : <IconArrowLeft size={30} />}
+          <span className='cook-action-label'>
+            {isLastStep ? 'סיום' : 'הבא'}
+          </span>
         </button>
         <button
-          className={`cook-action cook-action-voice ${listening ? "listening" : ""}`}
-          onClick={simulateVoice}
+          className={`cook-action cook-action-voice ${listening ? 'listening' : ''}`}
+          onClick={startListening}
+          aria-pressed={listening}
         >
           {listening ? <IconX size={26} /> : <IconMic size={28} />}
-          <span className="cook-action-label">
-            {listening ? "מקשיב..." : "קולי"}
+          <span className='cook-action-label'>
+            {listening ? 'מקשיב...' : 'קולי'}
           </span>
-          <span className="cook-action-hint">
-            {listening ? 'אמרו: "הבא"' : "הבא, חזור, טיימר"}
+          <span className='cook-action-hint' role='status' aria-live='polite'>
+            {voiceMessage}
           </span>
         </button>
         <button
-          className="cook-action cook-action-back"
+          className='cook-action cook-action-back'
           onClick={goBack}
           disabled={!previous}
         >
           <IconArrowRight size={26} />
-          <span className="cook-action-label">חזור</span>
+          <span className='cook-action-label'>חזור</span>
         </button>
       </nav>
     </div>

@@ -7,7 +7,12 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:import": "node --experimental-strip-types --test tests/recipe-import.test.mjs",
+    "qa:stage-a": "node tests/stage-a-qa.mjs",
+    "qa:stage-b": "node tests/stage-b-qa.mjs",
+    "qa:stage-c": "node tests/stage-c-qa.mjs",
+    "qa:stage-d": "node tests/stage-d-qa.mjs"
   },
   "dependencies": {
     "@fontsource/assistant": "^5.3.0",
